@@ -117,6 +117,47 @@ struct SuggestionIndexTests {
         #expect(try !index.failedRecently(file, snapshot: snapshot, now: fixedNow))
     }
 
+    @Test("The kind of each answered file is remembered, and each kind's usual folder is known")
+    func kindFolders() throws {
+        func cv(_ name: String, to folder: String, new: Bool = true) throws {
+            try index.store(CachedAnswer(folderName: folder, isNewFolder: new, confidence: .medium, reason: "", kind: .resume),
+                            for: root.appendingPathComponent(name), snapshot: snapshot, now: fixedNow)
+        }
+        try cv("a-cv.pdf", to: "CVs")
+        try cv("b-cv.pdf", to: "CVs")
+        try cv("c-cv.pdf", to: "Interview Records")
+        try index.store(CachedAnswer(folderName: "Travel", isNewFolder: false, confidence: .high, reason: "", kind: .ticket),
+                        for: root.appendingPathComponent("flight.pdf"), snapshot: snapshot, now: fixedNow)
+        try index.store(answer, for: root.appendingPathComponent("notes.pdf"), snapshot: snapshot, now: fixedNow)   // no kind
+        #expect(try index.kindFolders(in: root) == [.resume: "CVs", .ticket: "Travel"])
+        #expect(try index.answer(for: root.appendingPathComponent("a-cv.pdf"), snapshot: snapshot, now: fixedNow)?.kind == .resume)
+        #expect(try index.kindFolders(in: tmp.url.appendingPathComponent("Desktop")).isEmpty)
+    }
+
+    @Test("An index from an earlier version keeps its answers and gains kinds")
+    func migratesFromVersionOne() throws {
+        let url = tmp.url.appendingPathComponent("Old/suggestions.sqlite")
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let old = try SQLiteDatabase(path: url.path)
+        try old.executeScript("""
+            CREATE TABLE answers (
+                path TEXT PRIMARY KEY, parent TEXT NOT NULL, device INTEGER NOT NULL, inode INTEGER NOT NULL,
+                size INTEGER NOT NULL, modified_ns INTEGER NOT NULL, folder TEXT, is_new INTEGER NOT NULL DEFAULT 0,
+                confidence TEXT, reason TEXT, stored REAL NOT NULL, dismissed INTEGER NOT NULL DEFAULT 0);
+            CREATE INDEX answers_parent ON answers(parent);
+            PRAGMA user_version = 1;
+            """)
+        try old.execute("""
+            INSERT INTO answers (path, parent, device, inode, size, modified_ns, folder, is_new, confidence, reason, stored)
+            VALUES (?, ?, 1, 2, 3, 4, 'Travel', 0, 'high', 'A trip.', ?)
+            """, [.text(file.path), .text(root.path), .real(fixedNow.timeIntervalSinceReferenceDate)])
+        let upgraded = try SuggestionIndex(url: url)
+        #expect(try upgraded.answer(for: file, snapshot: snapshot, now: fixedNow) == answer)
+        try upgraded.store(CachedAnswer(folderName: "CVs", isNewFolder: true, confidence: .medium, reason: "", kind: .resume),
+                           for: root.appendingPathComponent("cv.pdf"), snapshot: snapshot, now: fixedNow)
+        #expect(try upgraded.kindFolders(in: root) == [.resume: "CVs"])
+    }
+
     @Test("Dismissed files stay dismissed until they change")
     func dismissal() throws {
         try index.dismiss(file, snapshot: snapshot)
@@ -248,6 +289,28 @@ struct IndexedSuggestionTests {
         #expect(runs == 2)
         #expect(failing.asked.count == 3)
         #expect(result.asked == 1 && result.problems.count == 3)
+    }
+
+    @Test("Files of a kind follow the folder earlier runs chose, even newer files asked first")
+    func kindRememberedAcrossRuns() async throws {
+        try FileManager.default.createDirectory(at: fixture.root.appendingPathComponent("Interview Records"),
+                                                withIntermediateDirectories: false)
+        // Only the first CV is placed in "Interview Records" by the model;
+        // later ones would otherwise get a folder named "CVs".
+        let asked = Counter()
+        let suggester = ScriptedSuggester({ _, _ in
+            asked.append(1)
+            return FolderProposal(folder: asked.values.count == 1 ? "Interview Records" : "none", confidence: .medium, reason: "")
+        }, confirm: { _, _ in true }, kind: { _ in .resume })
+        let old = try fixture.write("charlie-cv.txt")
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -86_400)], ofItemAtPath: old.path)
+        _ = try await engine(suggester, limit: 1).suggest(root: fixture.root, rules: [])
+        // Newer CVs arrive later; newest files are decided first, before the remembered one.
+        for name in ["alpha-cv.txt", "bravo-resume.txt"] { try fixture.write(name) }
+        var result = SuggestionResult()
+        for _ in 0..<2 { result = try await engine(suggester, limit: 1).suggest(root: fixture.root, rules: []) }
+        #expect(result.suggestions.count == 3)
+        #expect(Set(result.suggestions.map(\.folderName)) == ["Interview Records"])
     }
 
     @Test("The limit counts only files the model is asked about")

@@ -12,12 +12,17 @@ public struct CachedAnswer: Sendable, Equatable {
     public let isNewFolder: Bool
     public let confidence: SuggestionConfidence
     public let reason: String
+    /// The kind of document the model saw, so later files of that kind can
+    /// follow it (see `DocumentKind.keepsTogether`).
+    public let kind: DocumentKind?
 
-    public init(folderName: String, isNewFolder: Bool, confidence: SuggestionConfidence, reason: String) {
+    public init(folderName: String, isNewFolder: Bool, confidence: SuggestionConfidence, reason: String,
+                kind: DocumentKind? = nil) {
         self.folderName = folderName
         self.isNewFolder = isNewFolder
         self.confidence = confidence
         self.reason = reason
+        self.kind = kind
     }
 }
 
@@ -33,7 +38,7 @@ public final class SuggestionIndex: @unchecked Sendable {
     static let maxAge: TimeInterval = 7 * 86_400
     /// A file the model failed on is tried again after this, or when it changes.
     static let failureRetry: TimeInterval = 3_600
-    private static let currentSchemaVersion = 1
+    private static let currentSchemaVersion = 2
     private let lock = NSLock()
     private let database: SQLiteDatabase
 
@@ -53,29 +58,35 @@ public final class SuggestionIndex: @unchecked Sendable {
         try SuggestionIndex(database: SQLiteDatabase(path: ":memory:"))
     }
 
+    /// Version 1: answers. Version 2: the kind of each answered file.
     private func migrate() throws {
         guard case .integer(let version) = try database.query("PRAGMA user_version").first?.first,
               version < Self.currentSchemaVersion else { return }
         try database.transaction {
-            try database.executeScript("""
-                CREATE TABLE answers (
-                    path TEXT PRIMARY KEY,
-                    parent TEXT NOT NULL,
-                    device INTEGER NOT NULL,
-                    inode INTEGER NOT NULL,
-                    size INTEGER NOT NULL,
-                    modified_ns INTEGER NOT NULL,
-                    folder TEXT,
-                    is_new INTEGER NOT NULL DEFAULT 0,
-                    confidence TEXT,
-                    reason TEXT,
-                    stored REAL NOT NULL,      -- seconds since 2001-01-01
-                    dismissed INTEGER NOT NULL DEFAULT 0
-                );
-                CREATE INDEX answers_parent ON answers(parent);
-                """)
+            if version < 1 { try createAnswers() }
+            if version < 2 { try database.execute("ALTER TABLE answers ADD COLUMN kind TEXT") }
             try database.execute("PRAGMA user_version = \(Self.currentSchemaVersion)")   // an Int, not user input
         }
+    }
+
+    private func createAnswers() throws {
+        try database.executeScript("""
+            CREATE TABLE answers (
+                path TEXT PRIMARY KEY,
+                parent TEXT NOT NULL,
+                device INTEGER NOT NULL,
+                inode INTEGER NOT NULL,
+                size INTEGER NOT NULL,
+                modified_ns INTEGER NOT NULL,
+                folder TEXT,
+                is_new INTEGER NOT NULL DEFAULT 0,
+                confidence TEXT,
+                reason TEXT,
+                stored REAL NOT NULL,      -- seconds since 2001-01-01
+                dismissed INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE INDEX answers_parent ON answers(parent);
+            """)
     }
 
     /// Folders are keyed by their real path, so /var/… and /private/var/…
@@ -96,7 +107,7 @@ public final class SuggestionIndex: @unchecked Sendable {
     public func answer(for url: URL, snapshot: FileSnapshot, now: Date = Date()) throws -> CachedAnswer? {
         let rows = try lock.withLock {
             try database.query("""
-                SELECT folder, is_new, confidence, reason FROM answers
+                SELECT folder, is_new, confidence, reason, kind FROM answers
                 WHERE path = ? AND \(Self.matchesSnapshot) AND dismissed = 0 AND folder IS NOT NULL AND stored >= ?
                 """, [.text(url.path)] + snapshotValues(snapshot)
                     + [.real(now.addingTimeInterval(-Self.maxAge).timeIntervalSinceReferenceDate)])
@@ -104,18 +115,21 @@ public final class SuggestionIndex: @unchecked Sendable {
         guard let row = rows.first, case .text(let folder) = row[0], case .integer(let isNew) = row[1],
               case .text(let rawConfidence) = row[2], let confidence = SuggestionConfidence(rawValue: rawConfidence),
               case .text(let reason) = row[3] else { return nil }
-        return CachedAnswer(folderName: folder, isNewFolder: isNew != 0, confidence: confidence, reason: reason)
+        var kind: DocumentKind?
+        if case .text(let raw) = row[4] { kind = DocumentKind(rawValue: raw) }
+        return CachedAnswer(folderName: folder, isNewFolder: isNew != 0, confidence: confidence, reason: reason, kind: kind)
     }
 
     public func store(_ answer: CachedAnswer, for url: URL, snapshot: FileSnapshot, now: Date = Date()) throws {
         try lock.withLock {
             try database.execute("""
                 INSERT OR REPLACE INTO answers (path, parent, device, inode, size, modified_ns,
-                                                folder, is_new, confidence, reason, stored, dismissed)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+                                                folder, is_new, confidence, reason, stored, dismissed, kind)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
                 """, [.text(url.path), .text(Self.folderKey(url.deletingLastPathComponent()))] + snapshotValues(snapshot) + [
                     .text(answer.folderName), .integer(answer.isNewFolder ? 1 : 0), .text(answer.confidence.rawValue),
                     .text(String(answer.reason.prefix(300))), .real(now.timeIntervalSinceReferenceDate),
+                    answer.kind.map { .text($0.rawValue) } ?? .null,
                 ])
         }
     }
@@ -176,6 +190,26 @@ public final class SuggestionIndex: @unchecked Sendable {
             names[name, default: []].append((path as NSString).lastPathComponent)
         }
         return order.map { FolderProfile(name: $0, sampleNames: Array(names[$0, default: []].prefix(6))) }
+    }
+
+    /// For each kind of file answered in `folder`, the folder most of them
+    /// were suggested for, so a later run (or a later batch) keeps them
+    /// together instead of starting a new folder.
+    public func kindFolders(in folder: URL) throws -> [DocumentKind: String] {
+        let rows = try lock.withLock {
+            try database.query("""
+                SELECT kind, folder FROM answers
+                WHERE parent = ? AND kind IS NOT NULL AND folder IS NOT NULL AND dismissed = 0
+                GROUP BY kind, folder ORDER BY COUNT(*) DESC, MIN(stored)
+                """, [.text(Self.folderKey(folder))])
+        }
+        var result: [DocumentKind: String] = [:]
+        for row in rows {
+            guard case .text(let raw) = row[0], let kind = DocumentKind(rawValue: raw), case .text(let name) = row[1],
+                  result[kind] == nil else { continue }
+            result[kind] = name
+        }
+        return result
     }
 
     /// Forgets files directly in `folder` that aren't in `paths`.
