@@ -13,6 +13,7 @@ extension SkipReason {
         case .noMatchingRule: "no matching rule"
         case .alreadyInPlace: "already in place"
         case .invalidDestination(let detail): "invalid destination: \(detail)"
+        case .unreadable(let detail): "couldn't read it: \(detail)"
         }
     }
 }

@@ -37,6 +37,8 @@ public enum SkipReason: Error, Hashable, Sendable {
     case noMatchingRule
     case alreadyInPlace
     case invalidDestination(String)
+    /// The entry vanished or couldn't be read between listing and planning.
+    case unreadable(String)
 }
 
 public struct Skip: Hashable, Sendable {
@@ -172,6 +174,12 @@ struct Planner: Sendable {
 /// Changes nothing on disk.
 public enum DryRun {
     public static func plan(root: URL, rules: [Rule], now: Date = Date(), calendar: Calendar = .current) throws -> Plan {
+        try plan(root: root, rules: rules, now: now, calendar: calendar, read: FileInfo.read)
+    }
+
+    /// `read` is replaceable so tests can make one entry fail.
+    static func plan(root: URL, rules: [Rule], now: Date, calendar: Calendar,
+                     read: (URL) throws -> FileInfo) throws -> Plan {
         let resolvedRoot = root.standardizedFileURL.resolvingSymlinksInPath()
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: resolvedRoot.path, isDirectory: &isDirectory), isDirectory.boolValue else {
@@ -180,7 +188,18 @@ public enum DryRun {
         let entries = try FileManager.default.contentsOfDirectory(
             at: resolvedRoot, includingPropertiesForKeys: nil, options: [])
             .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
-        let files = try entries.map(FileInfo.read)
-        return Planner(now: now, calendar: calendar).plan(root: resolvedRoot, files: files, rules: rules)
+        // One entry that vanished or can't be read must not stop the others.
+        var files: [FileInfo] = []
+        var unreadable: [Skip] = []
+        for entry in entries {
+            do {
+                files.append(try read(entry))
+            } catch {
+                unreadable.append(Skip(url: entry, reason: .unreadable(error.localizedDescription)))
+            }
+        }
+        var plan = Planner(now: now, calendar: calendar).plan(root: resolvedRoot, files: files, rules: rules)
+        plan.skipped += unreadable
+        return plan
     }
 }

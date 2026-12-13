@@ -62,8 +62,30 @@ struct HistoryStoreTests {
         #expect(try reopened.schemaVersion() == HistoryStore.currentSchemaVersion)
     }
 
+    @Test("Recording waits for another writer, such as the CLI, instead of failing")
+    func waitsForOtherWriter() async throws {
+        let tmp = try TempDir()
+        let url = tmp.url.appendingPathComponent("history.sqlite")
+        let store = try HistoryStore(url: url)
+        let other = LockedDatabase(try SQLiteDatabase(path: url.path))
+        try other.database.execute("BEGIN IMMEDIATE")   // another process is writing
+        let release = Task.detached {
+            try await Task.sleep(for: .milliseconds(300))
+            try other.database.execute("COMMIT")
+        }
+        try store.record(sampleEntry())
+        try await release.value
+        #expect(try store.entries(limit: 5).count == 1)
+    }
+
     @Test("An unknown entry is nil, not an error")
     func missingEntry() throws {
         #expect(try HistoryStore.inMemory().entry(id: UUID()) == nil)
     }
+}
+
+/// Hands a connection to the task that releases its lock.
+final class LockedDatabase: @unchecked Sendable {   // used by one task at a time
+    let database: SQLiteDatabase
+    init(_ database: SQLiteDatabase) { self.database = database }
 }

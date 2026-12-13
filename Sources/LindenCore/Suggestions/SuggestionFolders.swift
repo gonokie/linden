@@ -23,12 +23,13 @@ extension SuggestionEngine {
 
     /// Real, visible folders directly inside the root, each with up to six
     /// visible names from inside it and where its files were downloaded
-    /// from. Links and hidden folders aren't offered.
+    /// from. Links, hidden folders and packages aren't offered.
     static func existingFolders(in root: URL) throws -> [FolderProfile] {
         try visibleNames(in: root)
             .filter { name in
                 var info = stat()
-                return lstat(root.appendingPathComponent(name).path, &info) == 0 && info.st_mode & S_IFMT == S_IFDIR
+                let url = root.appendingPathComponent(name)
+                return lstat(url.path, &info) == 0 && info.st_mode & S_IFMT == S_IFDIR && !PathConfinement.isPackage(url)
             }
             .map { name in
                 let folder = root.appendingPathComponent(name)
