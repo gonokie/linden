@@ -34,10 +34,4 @@ public struct FileSnapshot: Hashable, Sendable, Codable {
             modifiedNanoseconds: Int64(info.st_mtimespec.tv_sec) * 1_000_000_000 + Int64(info.st_mtimespec.tv_nsec)
         )
     }
-
-    /// Same content state, ignoring which disk the file is on. Used after a
-    /// move across volumes, where the copy gets a new device and inode.
-    func sameContentState(as other: FileSnapshot) -> Bool {
-        size == other.size && modifiedNanoseconds == other.modifiedNanoseconds
-    }
 }

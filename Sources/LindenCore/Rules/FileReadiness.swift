@@ -10,10 +10,10 @@ import Foundation
 /// apps use. Moving a file mid-write leaves a truncated copy behind. The
 /// Finder-date and Firefox conventions are documented by Forel; this is an
 /// independent implementation.
-public enum FileReadiness {
+enum FileReadiness {
     /// Finder (and AirDrop) give a file being copied this creation date,
     /// 1946-02-14 08:34:56 UTC, and restore the real one when done.
-    public static let finderBusyDate = Date(timeIntervalSince1970: -753_549_904)
+    static let finderBusyDate = Date(timeIntervalSince1970: -753_549_904)
     /// The marker has been written in local time, so allow any time zone.
     private static let finderBusyTolerance: TimeInterval = 24 * 60 * 60
 
@@ -22,7 +22,7 @@ public enum FileReadiness {
         "crdownload", "part", "download", "partial", "opdownload",
     ]
 
-    public static func isBusy(_ url: URL) -> Bool {
+    static func isBusy(_ url: URL) -> Bool {
         guard let values = try? url.resourceValues(forKeys: [.creationDateKey, .fileSizeKey]) else { return false }
         return isBusy(url, created: values.creationDate ?? .distantPast, size: values.fileSize ?? 0)
     }

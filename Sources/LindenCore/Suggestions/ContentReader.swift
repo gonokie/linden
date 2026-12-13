@@ -36,14 +36,14 @@ public final class ContentCache: @unchecked Sendable {
 /// recognized with Apple's on-device Vision framework plus labels for what a
 /// picture shows. Nothing leaves the Mac; the result is cleaned and capped
 /// like any excerpt and is never stored.
-public enum ContentReader {
+enum ContentReader {
     /// Pictures larger than this aren't read.
     static let maxImageBytes: Int64 = 40 * 1024 * 1024
     /// Recognized text shorter than this is too little to go on, so labels are added.
     static let littleText = 40
     static let minimumLabelConfidence: Float = 0.3
 
-    public static func read(_ url: URL, limit: Int = ContentExtractor.defaultLimit) async -> String? {
+    static func read(_ url: URL, limit: Int = ContentExtractor.defaultLimit) async -> String? {
         if let excerpt = ContentExtractor.excerpt(of: url, limit: limit) { return excerpt }
         guard let type = UTType(filenameExtension: url.pathExtension.lowercased()) else { return nil }
         let described: String?

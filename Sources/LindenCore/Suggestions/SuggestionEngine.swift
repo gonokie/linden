@@ -120,7 +120,7 @@ public struct Suggestion: Identifiable, Sendable, Equatable {
     /// The approved suggestion as an ordinary planned step, so it gets every
     /// safety check the rules get (snapshot re-check, no overwrite, no links).
     public func plannedStep(root: URL) -> PlannedStep {
-        PlannedStep(source: source, ruleID: id, ruleName: "AI suggestion", operation: .move(to: destination),
+        PlannedStep(source: source, ruleName: "AI suggestion", operation: .move(to: destination),
                     sourceSnapshot: snapshot, boundary: root.standardizedFileURL.resolvingSymlinksInPath())
     }
 }
@@ -379,7 +379,6 @@ public struct SuggestionEngine: Sendable {
     }
 }
 
-public enum SuggestionEngineError: Error, Sendable {
+enum SuggestionEngineError: Error, Sendable {
     case noFreeName
-    case unverifiable
 }
