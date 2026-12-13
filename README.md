@@ -54,8 +54,23 @@ folder, and nothing moves until you approve it.
 
 ## Getting Linden
 
-There's no downloadable release yet ([#20](https://github.com/gonokie/linden/issues/20)
-tracks signed builds). For now, build it from source as below.
+Download the latest `Linden-<version>.dmg` from
+[Releases](https://github.com/gonokie/linden/releases/latest), open it, and
+drag Linden to Applications. Each release is signed with a Developer ID and
+notarized by Apple, and comes with its SHA-256 checksum:
+
+```sh
+shasum -a 256 -c Linden-0.1.0.dmg.sha256
+```
+
+The `linden` command-line tool is inside the app. To use it from Terminal:
+
+```sh
+sudo mkdir -p /usr/local/bin
+sudo ln -sf /Applications/Linden.app/Contents/Helpers/linden /usr/local/bin/linden
+```
+
+To build from source instead, see below.
 
 ## Building
 
