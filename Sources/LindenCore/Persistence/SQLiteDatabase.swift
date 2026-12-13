@@ -5,10 +5,10 @@
 import Foundation
 import SQLite3
 
-public struct SQLiteError: Error, Equatable, CustomStringConvertible {
-    public let code: Int32
-    public let message: String
-    public var description: String { "SQLite error \(code): \(message)" }
+struct SQLiteError: Error, Equatable, CustomStringConvertible {
+    let code: Int32
+    let message: String
+    var description: String { "SQLite error \(code): \(message)" }
 }
 
 enum SQLiteValue: Equatable {

@@ -11,7 +11,7 @@ import Foundation
 ///
 /// The record is untrusted: size-capped, parsed as a property list, reduced
 /// to a validated domain name, and only ever used as a hint.
-public enum DownloadSource {
+enum DownloadSource {
     static let attributeName = "com.apple.metadata:kMDItemWhereFroms"
     static let maxRecordSize = 16 * 1024
 
@@ -21,7 +21,7 @@ public enum DownloadSource {
     private static let secondLevel: Set<String> = ["co", "ac", "com", "gov", "edu", "org", "net", "ltd", "plc", "nhs", "sch"]
 
     /// The registrable site (e.g. "dcu.ie") the file came from, if known.
-    public static func site(of url: URL) -> String? {
+    static func site(of url: URL) -> String? {
         guard let data = readRecord(url),
               let urls = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [Any] else { return nil }
         for case let text as String in urls.prefix(4) {

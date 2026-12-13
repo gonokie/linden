@@ -135,7 +135,7 @@ struct PlanRunnerTests {
     func unverifiable() throws {
         let fixture = try ExecutionFixture()
         let file = try fixture.write("a.pdf")
-        let step = PlannedStep(source: file, ruleID: UUID(), ruleName: "x",
+        let step = PlannedStep(source: file, ruleName: "x",
                                operation: .move(to: fixture.root.appendingPathComponent("b.pdf")),
                                sourceSnapshot: nil, boundary: fixture.root)
         let report = fixture.runner.execute(Plan(steps: [step], skipped: []))

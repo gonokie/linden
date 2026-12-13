@@ -4,8 +4,10 @@
 
 import Foundation
 
-public struct RuleDraftError: Error, Equatable, Sendable {
+public struct RuleDraftError: LocalizedError, Equatable, Sendable {
     public let problems: [String]
+
+    public var errorDescription: String? { problems.joined(separator: " ") }
 }
 
 /// Which kind of input a condition row needs in the editor.

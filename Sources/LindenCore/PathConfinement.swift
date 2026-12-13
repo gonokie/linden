@@ -4,7 +4,7 @@
 
 import Foundation
 
-public enum PathConfinementError: Error, Equatable, Sendable {
+enum PathConfinementError: Error, Equatable, Sendable {
     case rootUnavailable
     case symbolicLink
     case notADirectory

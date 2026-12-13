@@ -4,7 +4,7 @@
 
 import Foundation
 
-public enum PathTemplateError: Error, Equatable, Sendable {
+enum PathTemplateError: Error, Equatable, Sendable {
     case emptySegment
     case unclosedToken
     case unknownToken(String)
@@ -17,8 +17,8 @@ public enum PathTemplateError: Error, Equatable, Sendable {
 /// {ext} (lowercased extension) and {kind} (e.g. "PDFs").
 /// Each resulting segment must pass `FolderName.validate`, so a template can
 /// never contain "..", a hidden folder, or an absolute path.
-public enum PathTemplate {
-    public static func expand(_ template: String, for file: FileInfo, calendar: Calendar) throws -> [String] {
+enum PathTemplate {
+    static func expand(_ template: String, for file: FileInfo, calendar: Calendar) throws -> [String] {
         var parts = template.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
         if parts.count > 1, parts.last == "" { parts.removeLast() }   // allow "Work/"
 

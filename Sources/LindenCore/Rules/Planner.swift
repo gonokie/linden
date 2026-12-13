@@ -12,7 +12,6 @@ public enum Operation: Hashable, Sendable {
 
 public struct PlannedStep: Hashable, Sendable {
     public let source: URL
-    public let ruleID: UUID
     public let ruleName: String
     public let operation: Operation
     /// The source as it was when planned; the runner refuses if it changed.
@@ -21,10 +20,9 @@ public struct PlannedStep: Hashable, Sendable {
     /// folder, or the folder the user picked). Nothing below it may be a link.
     public let boundary: URL?
 
-    public init(source: URL, ruleID: UUID, ruleName: String, operation: Operation,
+    public init(source: URL, ruleName: String, operation: Operation,
                 sourceSnapshot: FileSnapshot?, boundary: URL?) {
         self.source = source
-        self.ruleID = ruleID
         self.ruleName = ruleName
         self.operation = operation
         self.sourceSnapshot = sourceSnapshot
@@ -60,22 +58,22 @@ public struct Plan: Hashable, Sendable {
 /// except through `itemExists`, which tests replace. Dry Run, Run Now, and
 /// the folder watcher will all go through this one planner, so the preview
 /// always matches what runs.
-public struct Planner: Sendable {
-    public var now: Date
-    public var calendar: Calendar
-    public var itemExists: @Sendable (URL) -> Bool
+struct Planner: Sendable {
+    var now: Date
+    var calendar: Calendar
+    var itemExists: @Sendable (URL) -> Bool
 
     /// Gives up numbering clashes after this many tries.
     static let maxConflictSuffix = 999
 
-    public init(now: Date = Date(), calendar: Calendar = .current,
-                itemExists: @escaping @Sendable (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) }) {
+    init(now: Date = Date(), calendar: Calendar = .current,
+         itemExists: @escaping @Sendable (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) }) {
         self.now = now
         self.calendar = calendar
         self.itemExists = itemExists
     }
 
-    public func plan(root: URL, files: [FileInfo], rules: [Rule]) -> Plan {
+    func plan(root: URL, files: [FileInfo], rules: [Rule]) -> Plan {
         var plan = Plan()
         var claimed = Set<String>()   // destinations already used by earlier steps
         let enabled = rules.filter(\.isEnabled)
@@ -91,7 +89,7 @@ public struct Planner: Sendable {
             }
             switch operation(for: rule.action, file: file, root: root, claimed: &claimed) {
             case .success(let (operation, boundary)):
-                plan.steps.append(PlannedStep(source: file.url, ruleID: rule.id, ruleName: rule.name, operation: operation,
+                plan.steps.append(PlannedStep(source: file.url, ruleName: rule.name, operation: operation,
                                               sourceSnapshot: file.snapshot, boundary: boundary))
             case .failure(let reason):
                 plan.skipped.append(Skip(url: file.url, reason: reason))
