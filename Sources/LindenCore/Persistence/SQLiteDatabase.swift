@@ -24,6 +24,7 @@ enum SQLiteValue: Equatable {
 final class SQLiteDatabase {
     private var handle: OpaquePointer?
     /// Tells SQLite to copy bound strings immediately.
+    static let busyTimeoutMilliseconds: Int32 = 5000
     private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
     /// Opens or creates the database. File databases are made readable and
@@ -36,6 +37,9 @@ final class SQLiteDatabase {
             sqlite3_close(handle)
             throw error
         }
+        // The app and the CLI can share a database: wait for the other
+        // writer rather than failing (a failed history write reverts a move).
+        sqlite3_busy_timeout(handle, Self.busyTimeoutMilliseconds)
         if path != ":memory:" {
             chmod(path, 0o600)
             try execute("PRAGMA journal_mode = WAL")
