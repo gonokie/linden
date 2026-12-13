@@ -1,17 +1,37 @@
-# Linden
+<p align="center">
+  <img src="docs/images/icon.png" width="128" height="128" alt="Linden app icon: a linden leaf">
+</p>
 
-**A free, open-source alternative to Hazel for macOS, with an AI that runs on
-your Mac and never uploads your files.**
+<h1 align="center">Linden</h1>
+
+<p align="center">
+  <strong>A free, open-source alternative to Hazel for macOS, with an AI that runs on your Mac and never uploads your files.</strong>
+</p>
+
+<p align="center">
+  <a href="https://github.com/gonokie/linden/actions/workflows/ci.yml"><img src="https://github.com/gonokie/linden/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/gonokie/linden/actions/workflows/codeql.yml"><img src="https://github.com/gonokie/linden/actions/workflows/codeql.yml/badge.svg?branch=main" alt="CodeQL"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue" alt="License: GPL-3.0-or-later"></a>
+  <a href="https://github.com/gonokie/linden/releases/latest"><img src="https://img.shields.io/github/v/release/gonokie/linden?include_prereleases&label=release" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/macOS-26%2B-black?logo=apple" alt="macOS 26 or later">
+</p>
+
+<p align="center">
+  <a href="https://github.com/gonokie/linden/releases/latest"><strong>Download</strong></a> ·
+  <a href="#what-it-does">Features</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a>
+</p>
 
 Linden watches the folders you choose, such as Downloads, and keeps them tidy.
 Rules handle the things you know ("PDFs with *invoice* in the name go to
 Invoices/2026"). For everything else, Apple's on-device model suggests a
 folder, and nothing moves until you approve it.
 
-<!-- Screenshot or short screen recording of the main window and the
-     Suggestions page goes here: docs/images/linden.png -->
+<p align="center">
+  <img src="docs/images/suggestions.png" alt="Linden's Suggestions page: the on-device model suggests a folder for each file no rule matches, with a reason and a confidence, and waits for approval" width="860">
+</p>
 
-> **Linden is young.** Every change it makes is recorded and can be undone,
+> **Public beta.** Every change Linden makes is recorded and can be undone,
 > but try it first on a folder you have a backup of, and
 > [report anything odd](https://github.com/gonokie/linden/issues).
 
@@ -33,6 +53,10 @@ folder, and nothing moves until you approve it.
   every file sent to the Trash, and never overwrites a file.
 - **A real Mac app,** with a menu bar item and a `linden` command-line tool
   for scripts.
+
+<p align="center">
+  <img src="docs/images/preview.png" alt="A watched Downloads folder with its rules, and a preview of what they would do before anything moves" width="860">
+</p>
 
 ## Why Linden
 

@@ -28,6 +28,11 @@ struct MainView: View {
         }
         .onAppear {
             if let first = model.folders.first { selection = .folder(first.id) }
+            switch ScreenshotPage.current {
+            case .suggestions: selection = .suggestions
+            case .activity: selection = .activity
+            case .preview, nil: break
+            }
         }
         .alert("Linden", isPresented: errorShown) {
             Button("OK") { model.lastError = nil }
@@ -103,5 +108,15 @@ struct MainView: View {
         case .activity, nil:
             ActivityView(model: model)
         }
+    }
+}
+
+/// Developer aid for README screenshots (scripts/screenshots.sh):
+/// LINDEN_SCREENSHOT_PAGE=preview|suggestions|activity opens that page.
+enum ScreenshotPage: String {
+    case preview, suggestions, activity
+
+    static var current: ScreenshotPage? {
+        ProcessInfo.processInfo.environment["LINDEN_SCREENSHOT_PAGE"].flatMap(ScreenshotPage.init(rawValue:))
     }
 }

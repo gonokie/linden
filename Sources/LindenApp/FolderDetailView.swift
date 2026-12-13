@@ -69,6 +69,7 @@ struct FolderDetailView: View {
         }
         .formStyle(.grouped)
         .navigationTitle(folder.url.lastPathComponent)
+        .onAppear { if ScreenshotPage.current == .preview { preview = plan() } }
         .toolbar {
             ToolbarItemGroup {
                 Button("Preview", systemImage: "eye") { preview = plan() }
