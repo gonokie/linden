@@ -4,7 +4,7 @@
 
 import Foundation
 
-public enum ConfigStoreError: Error, Equatable, Sendable {
+enum ConfigStoreError: Error, Equatable, Sendable {
     case newerVersion(Int)
 }
 
@@ -16,14 +16,8 @@ public struct ConfigStore: Sendable {
 
     public init(url: URL) { self.url = url }
 
-    /// ~/Library/Application Support/Linden/config.json
-    public static func defaultURL() throws -> URL {
-        try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-            .appendingPathComponent("Linden", isDirectory: true)
-            .appendingPathComponent("config.json")
-    }
-
     private struct File: Codable {
+        // periphery:ignore - written to disk so later versions can migrate; read through VersionOnly
         var version: Int
         var folders: [WatchedFolder]
     }

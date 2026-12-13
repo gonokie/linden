@@ -15,25 +15,122 @@ concurrency:
 
 jobs:
   test:
+    name: Build, test and coverage
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0   # the base commit, for changed-line coverage
+      - name: Toolchain
+        run: |
+          sudo xcode-select -switch "$(ls -1d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -n 1)/Contents/Developer"
+          swift --version
+      - name: Build (warnings are errors)
+        run: swift build --force-resolved-versions --build-tests -Xswiftc -warnings-as-errors
+      - name: Test with coverage (LindenCore at least 85%)
+        run: scripts/coverage.sh
+      - name: Changed lines are tested (at least 80% of new LindenCore lines)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 -I scripts/changed-coverage.py "$BASE" .build/coverage/lcov.info 80
+      - name: Keep the coverage report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: .build/coverage/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  sanitizers:
+    name: Tests under ${{ matrix.sanitizer }} sanitizer
+    runs-on: macos-26
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitizer: [thread, address]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: |
+          sudo xcode-select -switch "$(ls -1d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -n 1)/Contents/Developer"
+          swift --version
+      - name: Test
+        run: swift test --force-resolved-versions --sanitize=${{ matrix.sanitizer }}
+
+  release:
+    name: Release build
     runs-on: macos-26
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
       - name: Toolchain
         run: |
           sudo xcode-select -switch "$(ls -1d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -n 1)/Contents/Developer"
           swift --version
+      - name: Build optimized (warnings are errors)
+        run: swift build --force-resolved-versions -c release -Xswiftc -warnings-as-errors
 
-      - name: Build (warnings are errors)
-        run: swift build --build-tests -Xswiftc -warnings-as-errors
+  unused:
+    name: Unused code
+    runs-on: macos-26
+    timeout-minutes: 25
+    env:
+      PERIPHERY_VERSION: "3.8.0"
+      PERIPHERY_SHA256: "07d4e286e31dd79164df39097e0b59f533c94badbe18158464a455ea88a166d7"  # periphery-3.8.0.zip
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: |
+          sudo xcode-select -switch "$(ls -1d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -n 1)/Contents/Developer"
+          swift --version
+      - name: Periphery (pinned version, checksum-verified)
+        run: |
+          tools="$RUNNER_TEMP/periphery"
+          mkdir -p "$tools"
+          curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 -o "$tools/periphery.zip" \
+            "https://github.com/peripheryapp/periphery/releases/download/$PERIPHERY_VERSION/periphery-$PERIPHERY_VERSION.zip"
+          echo "$PERIPHERY_SHA256  $tools/periphery.zip" | shasum -a 256 --check --quiet
+          unzip -q -o "$tools/periphery.zip" -d "$tools"
+          echo "$tools" >> "$GITHUB_PATH"
+      - name: No unused declarations
+        run: periphery scan --strict --relative-results
 
-      - name: Test
-        run: swift test --skip-build
+  duplication:
+    name: Duplicate code
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      JSCPD_VERSION: "v5.4.3"
+      JSCPD_SHA256: "a19d719331b21a047a7537f982566dabcf6d6e5f51581c3b80d9c420979cc92c"  # jscpd-linux-x64-gnu.tar.gz
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: jscpd (pinned version, checksum-verified)
+        run: |
+          tools="$RUNNER_TEMP/jscpd"
+          mkdir -p "$tools"
+          curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 -o "$tools/jscpd.tar.gz" \
+            "https://github.com/kucherenko/jscpd/releases/download/$JSCPD_VERSION/jscpd-linux-x64-gnu.tar.gz"
+          echo "$JSCPD_SHA256  $tools/jscpd.tar.gz" | sha256sum --check --quiet
+          tar -xzf "$tools/jscpd.tar.gz" -C "$tools"
+          dirname "$(find "$tools" -type f -name jscpd | head -n 1)" >> "$GITHUB_PATH"
+      - name: Duplicated code stays under 3%
+        run: jscpd Sources --format swift --threshold 3 --reporters console,threshold --fail-on-empty
 
   lint:
+    name: Lint
     runs-on: macos-26
     timeout-minutes: 10
     steps:
@@ -42,3 +139,21 @@ jobs:
           persist-credentials: false
       - name: SwiftLint (pinned version, checksum-verified)
         run: scripts/lint.sh
+
+  policy:
+    name: Project rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Licence headers, on-device only, layout, nothing paid
+        run: scripts/policy.sh
+      - name: No co-author or AI attribution lines in this pull request's commits
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: scripts/policy.sh "$BASE..$HEAD"

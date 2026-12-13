@@ -4,7 +4,7 @@
 
 import Foundation
 
-public enum FolderNameError: Error, Equatable, Sendable {
+enum FolderNameError: Error, Equatable, Sendable {
     case empty
     case tooLong
     case pathSeparator
@@ -21,9 +21,9 @@ public enum FolderNameError: Error, Equatable, Sendable {
 /// before it reaches the file system. The result is exactly one path
 /// component: no separators, no `.`/`..`, nothing hidden, no characters that
 /// could disguise what the name says.
-public enum FolderName {
+enum FolderName {
     /// Characters (grapheme clusters). Short enough to read in Finder.
-    public static let maxLength = 64
+    static let maxLength = 64
     /// APFS limit for one name, in UTF-8 bytes.
     static let maxBytes = 255
 
@@ -36,7 +36,7 @@ public enum FolderName {
     ]
 
     /// Returns the cleaned name (NFC-normalized, trimmed) or throws.
-    public static func validate(_ raw: String) throws(FolderNameError) -> String {
+    static func validate(_ raw: String) throws(FolderNameError) -> String {
         let name = raw.precomposedStringWithCanonicalMapping
             .trimmingCharacters(in: .whitespacesAndNewlines)
 

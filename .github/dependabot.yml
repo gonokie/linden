@@ -1,0 +1,9 @@
+# Keeps the pinned GitHub Actions up to date (Linden has no package
+# dependencies). Each update arrives as a pull request and goes through CI.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    labels: ["area: ci"]

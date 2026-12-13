@@ -23,7 +23,6 @@ public struct ExecutionFailure: Hashable, Sendable {
 }
 
 public struct RunReport: Sendable {
-    public let runID: UUID
     public let applied: [HistoryEntry]
     public let failures: [ExecutionFailure]
 }
@@ -76,7 +75,7 @@ public final class PlanRunner {
                 failures.append(ExecutionFailure(source: step.source, reason: error))
             }
         }
-        return RunReport(runID: runID, applied: applied, failures: failures)
+        return RunReport(applied: applied, failures: failures)
     }
 
     private func perform(_ step: PlannedStep, runID: UUID) throws(ExecutionFailureReason) -> HistoryEntry {

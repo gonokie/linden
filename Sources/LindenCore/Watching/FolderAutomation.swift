@@ -22,15 +22,15 @@ public struct WatchedFolder: Codable, Hashable, Identifiable, Sendable {
 /// Remembers when each file was last seen changing. A file counts as settled
 /// once the same snapshot has been seen for `delay` seconds: a cheap way to
 /// wait out writers that don't use any of the "busy" conventions.
-public struct SettleTracker: Sendable {
-    public let delay: TimeInterval
+struct SettleTracker: Sendable {
+    let delay: TimeInterval
     private var seen: [String: (snapshot: FileSnapshot, since: Date)] = [:]
 
-    public init(delay: TimeInterval) { self.delay = delay }
+    init(delay: TimeInterval) { self.delay = delay }
 
     var trackedCount: Int { seen.count }
 
-    public mutating func isSettled(path: String, snapshot: FileSnapshot, now: Date) -> Bool {
+    mutating func isSettled(path: String, snapshot: FileSnapshot, now: Date) -> Bool {
         if let previous = seen[path], previous.snapshot == snapshot {
             return now.timeIntervalSince(previous.since) >= delay
         }
@@ -38,7 +38,7 @@ public struct SettleTracker: Sendable {
         return false
     }
 
-    public mutating func forget(allExcept keep: Set<String>) {
+    mutating func forget(allExcept keep: Set<String>) {
         seen = seen.filter { keep.contains($0.key) }
     }
 }
@@ -49,25 +49,25 @@ public struct SettleTracker: Sendable {
 ///
 /// Rules apply to everything at the top level of the folder, like Dry Run
 /// shows, and every run goes through the same planner and runner.
-public final class FolderAutomation {
+final class FolderAutomation {
     private let runner: PlanRunner
     private let settleDelay: TimeInterval
     private var folders: [String: WatchedFolder] = [:]   // by canonical path
     private var dirty: Set<String> = []
     private var trackers: [String: SettleTracker] = [:]
 
-    public init(runner: PlanRunner, settleDelay: TimeInterval = 2) {
+    init(runner: PlanRunner, settleDelay: TimeInterval = 2) {
         self.runner = runner
         self.settleDelay = settleDelay
     }
 
-    public var hasPendingWork: Bool { !dirty.isEmpty }
+    var hasPendingWork: Bool { !dirty.isEmpty }
 
     static func canonicalPath(_ url: URL) -> String {
         url.standardizedFileURL.resolvingSymlinksInPath().path
     }
 
-    public func setFolders(_ newFolders: [WatchedFolder]) {
+    func setFolders(_ newFolders: [WatchedFolder]) {
         folders = Dictionary(newFolders.filter(\.isEnabled).map { (Self.canonicalPath($0.url), $0) },
                              uniquingKeysWith: { first, _ in first })
         dirty.formIntersection(folders.keys)
@@ -75,7 +75,7 @@ public final class FolderAutomation {
     }
 
     /// Something changed at `url`: the folder itself or anything inside it.
-    public func markChanged(_ url: URL) {
+    func markChanged(_ url: URL) {
         let changed = URL(fileURLWithPath: Self.canonicalPath(url))
         for root in folders.keys {
             let rootURL = URL(fileURLWithPath: root)
@@ -87,7 +87,7 @@ public final class FolderAutomation {
 
     /// Runs rules on settled files in changed folders. A folder stays pending
     /// while it still has planned files that haven't settled.
-    public func process(now: Date) -> [RunReport] {
+    func process(now: Date) -> [RunReport] {
         var reports: [RunReport] = []
         for root in dirty.sorted() {
             guard let folder = folders[root],
