@@ -140,6 +140,39 @@ struct DryRunTests {
         #expect(reasons["deep.pdf"] == nil)    // top level only, for now
     }
 
+    @Test("A file that can't be read is skipped, and the rest are still planned")
+    func unreadableFileIsSkipped() throws {
+        let tmp = try TempDir()
+        for name in ["a.pdf", "gone.pdf", "b.pdf"] {
+            try Data("x".utf8).write(to: tmp.url.appendingPathComponent(name))
+        }
+        let rules = [Rule(name: "PDFs", conditions: [.extensionIs(anyOf: ["pdf"])],
+                          action: .moveToSubfolder(template: "Documents"))]
+        // As if gone.pdf were removed between listing the folder and reading it.
+        let plan = try DryRun.plan(root: tmp.url, rules: rules, now: fixedNow, calendar: utcCalendar) { url in
+            if url.lastPathComponent == "gone.pdf" { throw CocoaError(.fileReadNoSuchFile) }
+            return try FileInfo.read(url)
+        }
+        #expect(plan.steps.map { $0.source.lastPathComponent } == ["a.pdf", "b.pdf"])
+        guard case .unreadable = try #require(plan.skipped.first { $0.url.lastPathComponent == "gone.pdf" }).reason else {
+            Issue.record("gone.pdf should be skipped as unreadable")
+            return
+        }
+    }
+
+    @Test("A file removed after listing is skipped, not an error")
+    func vanishedFileIsSkipped() throws {
+        let tmp = try TempDir()
+        try Data("x".utf8).write(to: tmp.url.appendingPathComponent("a.pdf"))
+        let plan = try DryRun.plan(root: tmp.url, rules: [], now: fixedNow, calendar: utcCalendar) { url in
+            try FileManager.default.removeItem(at: url)
+            return try FileInfo.read(url)
+        }
+        #expect(plan.steps.isEmpty)
+        #expect(plan.skipped.count == 1)
+        #expect(plan.skipped.first?.reason.explanation.hasPrefix("couldn't read it") == true)
+    }
+
     @Test("A missing folder is an error, not an empty plan")
     func missingRoot() {
         let missing = URL(fileURLWithPath: "/nonexistent-\(UUID().uuidString)")
