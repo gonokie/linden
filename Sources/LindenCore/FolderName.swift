@@ -4,7 +4,7 @@
 
 import Foundation
 
-public enum FolderNameError: Error, Equatable, Sendable {
+enum FolderNameError: Error, Equatable, Sendable {
     case empty
     case tooLong
     case pathSeparator

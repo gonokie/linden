@@ -10,12 +10,12 @@ import UniformTypeIdentifiers
 /// Reads only plain-text files and PDFs, only the beginning, and strips
 /// control characters (including terminal escape codes) so the excerpt is
 /// plain data. Never logged, never leaves the Mac.
-public enum ContentExtractor {
+enum ContentExtractor {
     /// Characters of text kept per file.
-    public static let defaultLimit = 1_500
+    static let defaultLimit = 1_500
     private static let maxPDFPages = 3
 
-    public static func excerpt(of url: URL, limit: Int = defaultLimit) -> String? {
+    static func excerpt(of url: URL, limit: Int = defaultLimit) -> String? {
         guard let type = UTType(filenameExtension: url.pathExtension.lowercased()) else { return nil }
         let raw: String?
         if type.conforms(to: .pdf) {
