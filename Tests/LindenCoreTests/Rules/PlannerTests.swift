@@ -49,16 +49,25 @@ struct PlannerTests {
         #expect(plan.steps.isEmpty && plan.skipped.isEmpty)
     }
 
-    @Test("Busy files, symbolic links, and folders are skipped with a reason")
+    @Test("Busy files, symbolic links, and other odd entries are skipped with a reason")
     func unsafeEntries() {
         let files = [
             fakeFile("downloading.pdf", isBusy: true),
             fakeFile("link.pdf", type: .symbolicLink),
-            fakeFile("Folder.pdf", type: .directory),
+            fakeFile("socket.pdf", type: .other),
         ]
         let plan = planner().plan(root: root, files: files, rules: [pdfs])
         #expect(plan.steps.isEmpty)
         #expect(plan.skipped.map(\.reason) == [.busy, .symbolicLink, .notARegularFile])
+    }
+
+    @Test("Folders are left alone without being listed, so Preview shows only files")
+    func foldersAreNotListed() {
+        let files = [fakeFile("Travel", type: .directory), fakeFile("Folder.pdf", type: .directory),
+                     fakeFile("ticket.pdf")]
+        let plan = planner().plan(root: root, files: files, rules: [pdfs])
+        #expect(plan.steps.map(\.source.lastPathComponent) == ["ticket.pdf"])
+        #expect(plan.skipped.isEmpty)
     }
 
     @Test("Name clashes get a Finder-style number instead of overwriting")

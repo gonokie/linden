@@ -80,7 +80,9 @@ struct Planner: Sendable {
         var claimed = Set<String>()   // destinations already used by earlier steps
         let enabled = rules.filter(\.isEnabled)
 
-        for file in files where !file.isHidden {
+        // Hidden files and folders are left alone without a word: listing
+        // every subfolder as "skipped" would bury what will actually move.
+        for file in files where !file.isHidden && file.type != .directory {
             if let reason = unsafeReason(file) {
                 plan.skipped.append(Skip(url: file.url, reason: reason))
                 continue
@@ -103,7 +105,7 @@ struct Planner: Sendable {
     private func unsafeReason(_ file: FileInfo) -> SkipReason? {
         switch file.type {
         case .symbolicLink: return .symbolicLink
-        case .directory, .other: return .notARegularFile
+        case .directory, .other: return .notARegularFile   // folders never get here
         case .regularFile: return file.isBusy ? .busy : nil
         }
     }
