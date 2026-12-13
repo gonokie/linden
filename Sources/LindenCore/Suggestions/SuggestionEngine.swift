@@ -171,7 +171,9 @@ public struct SuggestionEngine: Sendable {
         let unmatched = try Self.unmatchedFiles(root: resolvedRoot, rules: rules, now: now)
         let onDisk = await withContentHints(try Self.existingFolders(in: resolvedRoot), root: resolvedRoot)
         let remembered = ((try? index?.newFolders(in: resolvedRoot)) ?? []).filter { new in !onDisk.contains { $0.name == new.name } }
-        var folders = RunFolders(profiles: onDisk + remembered, proposedNew: Set(remembered.map(\.name)))
+        // Where earlier runs put each personal kind, so batches and later runs agree.
+        let kindFolders = ((try? index?.kindFolders(in: resolvedRoot)) ?? [:]).filter { $0.key.keepsTogether }
+        var folders = RunFolders(profiles: onDisk + remembered, proposedNew: Set(remembered.map(\.name)), kindFolders: kindFolders)
 
         var result = SuggestionResult()
         var claimed = Set<String>()
@@ -246,7 +248,8 @@ public struct SuggestionEngine: Sendable {
         let answers = group.map { info in info.snapshot.flatMap { try? index.answer(for: info.url, snapshot: $0) } }
         guard let first = answers.first ?? nil, answers.allSatisfy({ $0 == first }),
               let name = try? FolderName.validate(first.folderName) else { return nil }
-        return Decision(folderName: name, isNew: first.isNewFolder, confidence: first.confidence, reason: first.reason, fresh: false)
+        return Decision(folderName: name, isNew: first.isNewFolder, confidence: first.confidence, reason: first.reason,
+                        fresh: false, kind: first.kind)
     }
 
     public static let failedEarlier = "No usable suggestion earlier; Linden will try again in an hour or when the file changes."
@@ -269,7 +272,7 @@ public struct SuggestionEngine: Sendable {
     private func remember(_ decision: Decision, for group: [FileInfo]) {
         guard let index, decision.fresh else { return }
         let answer = CachedAnswer(folderName: decision.folderName, isNewFolder: decision.isNew,
-                                  confidence: decision.confidence, reason: decision.reason)
+                                  confidence: decision.confidence, reason: decision.reason, kind: decision.kind)
         for info in group {
             guard let snapshot = info.snapshot else { continue }
             try? index.store(answer, for: info.url, snapshot: snapshot)
