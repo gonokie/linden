@@ -131,6 +131,24 @@ struct PlanRunnerTests {
         #expect(fixture.exists(fixture.root.appendingPathComponent("a.pdf")))
     }
 
+    @Test("A move into an app bundle or other package is refused")
+    func refusesPackage() throws {
+        let fixture = try ExecutionFixture()
+        let file = try fixture.write("a.pdf")
+        let bundle = fixture.root.appendingPathComponent("Tool.app")
+        try FileManager.default.createDirectory(at: bundle.appendingPathComponent("Contents"), withIntermediateDirectories: true)
+        let step = PlannedStep(source: file, ruleName: "x",
+                               operation: .move(to: bundle.appendingPathComponent("Contents/a.pdf")),
+                               sourceSnapshot: FileSnapshot.take(file), boundary: fixture.root)
+
+        let report = fixture.runner.execute(Plan(steps: [step]))
+        guard case .unsafeDestination = report.failures.first?.reason else {
+            Issue.record("expected unsafeDestination, got \(report.failures)")
+            return
+        }
+        #expect(fixture.exists(file))
+    }
+
     @Test("A step without a snapshot can't be verified, so it isn't run")
     func unverifiable() throws {
         let fixture = try ExecutionFixture()

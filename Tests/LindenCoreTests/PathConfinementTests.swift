@@ -63,6 +63,16 @@ struct PathConfinementTests {
         }
     }
 
+    @Test("An app bundle or other package is refused, though it is a folder on disk")
+    func refusesPackage() throws {
+        let tmp = try TempDir()
+        try FileManager.default.createDirectory(at: tmp.url.appendingPathComponent("Tool.app/Contents"),
+                                                withIntermediateDirectories: true)
+        #expect(throws: PathConfinementError.package) {
+            try PathConfinement.destination(root: tmp.url, folderName: "Tool.app")
+        }
+    }
+
     @Test("A root that doesn't exist is refused")
     func refusesMissingRoot() throws {
         let missing = FileManager.default.temporaryDirectory.appendingPathComponent("linden-missing-\(UUID().uuidString)")
