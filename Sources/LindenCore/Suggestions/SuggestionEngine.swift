@@ -325,23 +325,28 @@ public struct SuggestionEngine: Sendable {
     private func decide(_ sample: FileSample, folders: RunFolders) async throws -> Decision {
         // Shortcuts only for real folders, not ones invented earlier in the run.
         if let decision = await siteDecision(sample, profiles: folders.onDisk) { return decision }
-        if let decision = await mentionDecision(sample, profiles: folders.onDisk) { return decision }
-        var rejected: String?
-        var kind: DocumentKind?
+        let mention = Self.mention(name: sample.name, text: sample.excerpt ?? "", among: folders.onDisk)
+        if let mention, mention.inName, let decision = await nameMentionDecision(sample, folder: mention.folder) {
+            return decision
+        }
         let shortlist = FolderShortlist.rank(sample, among: folders.profiles, limit: Self.shortlistSize)
-        if !shortlist.isEmpty {
-            let choice = try await asking { try await suggester.chooseExisting(for: sample, among: shortlist) }
-            kind = choice.kind
-            if let decision = folders.sameKind(as: choice.kind) { return decision }
-            if let picked = choice.folder, let profile = shortlist.first(where: { $0.name == picked }) {
-                let reason = Self.sentence(choice.fileIs) + " Similar files are already in \(picked)."
-                switch try? await suggester.confirm(sample, belongsIn: profile) {
-                case true?: return Decision(folderName: picked, isNew: false, confidence: .high, reason: reason, kind: kind)
-                case nil: return Decision(folderName: picked, isNew: false, confidence: .medium, reason: reason, kind: kind)
-                case false?: rejected = picked
-                }
+        let choice = shortlist.isEmpty ? nil : try await asking { try await suggester.chooseExisting(for: sample, among: shortlist) }
+        let kind = choice?.kind
+        if let decision = folders.sameKind(as: kind) { return decision }
+        // A university named on a CV says less than the file being a CV.
+        if let mention, !mention.inName, kind?.keepsTogether != true {
+            return await textMentionDecision(sample, folder: mention.folder, kind: kind)
+        }
+        var rejected: String?
+        if let choice, let picked = choice.folder, let profile = shortlist.first(where: { $0.name == picked }) {
+            let reason = Self.sentence(choice.fileIs) + " Similar files are already in \(picked)."
+            switch try? await suggester.confirm(sample, belongsIn: profile) {
+            case true?: return Decision(folderName: picked, isNew: false, confidence: .high, reason: reason, kind: kind)
+            case nil: return Decision(folderName: picked, isNew: false, confidence: .medium, reason: reason, kind: kind)
+            case false?: rejected = picked
             }
         }
+        if let kind, let decision = Self.kindFolder(kind, names: folders.profiles.map(\.name)) { return decision }
         var decision = try await newFolderDecision(sample, shortlist: shortlist, names: folders.profiles.map(\.name), rejected: rejected)
         decision.kind = kind
         return decision
