@@ -90,7 +90,37 @@ enum EvalFixture {
              expected: .existing("PROJECT MANAGEMENT FOUNDATIONS"), group: "pm"),
     ]
 
-    static func build(in root: URL) throws {
+    /// Broad, user-named categories (#48, #49): a file fits a category
+    /// without being about the same thing as the files already there.
+    static let categoryFolders: [String: [String: String?]] = [
+        "Travel": ["Lisbon hotel confirmation.pdf": "Hotel Alfama. Booking confirmation 48213. Check-in 12 May, 3 nights.",
+                   "Train tickets Porto.pdf": "Comboios de Portugal. Lisboa Santa Apolonia to Porto Campanha, 2 adults."],
+        "Recipes": ["Shakshuka.pdf": "Shakshuka. 6 eggs, 2 cans tomatoes, 1 red pepper, cumin, paprika. Simmer 10 minutes.",
+                    "Sourdough starter.pdf": "Sourdough starter. Equal parts flour and water, feed daily for a week."],
+        "Home Renovation": ["Kitchen quote.pdf": "Quote for kitchen worktops and cabinets. Oak finish. Installation included.",
+                            "Paint colours.pdf": "Paint colours: living room Sage Mist, hallway Warm Linen, bedroom Dusk Blue."],
+    ]
+
+    static let categoryItems: [Item] = [
+        Item(name: "boarding-pass-LIS-OPO.pdf", text: "Boarding pass. Flight TP1944 Lisbon to Porto. Seat 14C. Gate closes 07:40.",
+             expected: .existing("Travel"), group: "travel"),
+        Item(name: "porto-walking-tour.pdf",
+             text: "Walking tour of Porto: Ribeira, Livraria Lello, Clerigos Tower, Dom Luis I bridge.",
+             expected: .existing("Travel"), group: "travel"),
+        Item(name: "banana-bread.pdf",
+             text: "Banana bread. 3 ripe bananas, 250 g flour, 100 g butter, 2 eggs. Bake 55 minutes at 180 C.",
+             expected: .existing("Recipes"), group: "recipes"),
+        Item(name: "tile-samples-bathroom.pdf",
+             text: "Bathroom tile samples: terracotta hexagon, white metro, green zellige. Prices per square metre.",
+             expected: .existing("Home Renovation"), group: "renovation"),
+        Item(name: "electrician-estimate.pdf", text: "Estimate: rewire kitchen sockets and add under-cabinet lights.",
+             expected: .existing("Home Renovation"), group: "renovation"),
+        Item(name: "Car insurance renewal.pdf",
+             text: "Motor insurance renewal notice. Policy MX-55120. Premium due 1 July. Third party, fire and theft.",
+             expected: .newFolder, group: "insurance"),
+    ]
+
+    static func build(in root: URL, folders: [String: [String: String?]] = folders, items: [Item] = items) throws {
         let fileManager = FileManager.default
         for (folder, files) in folders {
             let url = root.appendingPathComponent(folder, isDirectory: true)
@@ -139,7 +169,7 @@ enum EvalFixture {
         }
     }
 
-    static func score(_ result: SuggestionResult) -> Score {
+    static func score(_ result: SuggestionResult, items: [Item] = items) -> Score {
         var score = Score()
         var groupFolders: [String: Set<String>] = [:]
         for item in items {
@@ -190,6 +220,19 @@ struct SuggestionEvalTests {
         // Python scripts is genuinely ambiguous and sometimes goes there.
         #expect(score.groupConsistent)
         #expect(score.wrongButHigh <= 1)
+        #expect(score.correct >= score.total - 1)
+    }
+
+    @Test("Broad categories: existing folders that fit are used", .timeLimit(.minutes(5)))
+    func categories() async throws {
+        let tmp = try TempDir()
+        let root = tmp.url.resolvingSymlinksInPath().appendingPathComponent("Downloads", isDirectory: true)
+        try EvalFixture.build(in: root, folders: EvalFixture.categoryFolders, items: EvalFixture.categoryItems)
+        let engine = SuggestionEngine(suggester: AppleIntelligenceSuggester(), index: try SuggestionIndex.inMemory())
+        let score = EvalFixture.score(try await engine.suggest(root: root, rules: []), items: EvalFixture.categoryItems)
+        print("\n=== Category eval ===\n\(score)\n")
+        #expect(score.groupConsistent)
+        #expect(score.wrongButHigh == 0)
         #expect(score.correct >= score.total - 1)
     }
 }

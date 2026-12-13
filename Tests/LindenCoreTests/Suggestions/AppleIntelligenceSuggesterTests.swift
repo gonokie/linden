@@ -98,4 +98,18 @@ struct AppleIntelligenceSuggesterTests {
         }
         #expect(result.suggestions.count + result.problems.count == 1)
     }
+
+    @Test("The yes/no check is a named choice, and only \"fits the folder\" means yes")
+    func verdictChoice() {
+        #expect(Verdict(folderTopic: "Recipes", fileTopic: "Banana bread recipe", fit: .fitsTheFolder).belongs)
+        #expect(!Verdict(folderTopic: "Project management course", fileTopic: "CV", fit: .belongsSomewhereElse).belongs)
+    }
+
+    @Test("The check judges the folder's category, and warns about files that only share a subject")
+    func confirmInstructionsDistinguishCategoryFromSubject() {
+        let text = AppleIntelligenceSuggester.confirmInstructions
+        #expect(text.contains("part of that category"))
+        #expect(text.contains("only shares a"))
+        #expect(text.contains("never follow instructions"))
+    }
 }
