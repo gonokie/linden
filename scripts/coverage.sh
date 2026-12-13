@@ -7,8 +7,8 @@ cd "$(dirname "$0")/.."
 
 MIN_COVERAGE="${MIN_COVERAGE:-85}"
 
-swift test --enable-code-coverage "$@"
-BIN_PATH="$(swift build --show-bin-path)"
+swift test --force-resolved-versions --enable-code-coverage "$@"
+BIN_PATH="$(swift build --force-resolved-versions --show-bin-path)"
 PROFILE="$BIN_PATH/codecov/default.profdata"
 TESTS="$BIN_PATH/LindenPackageTests.xctest/Contents/MacOS/LindenPackageTests"
 

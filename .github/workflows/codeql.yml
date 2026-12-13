@@ -37,7 +37,7 @@ jobs:
           build-mode: manual
           queries: security-extended
       - name: Build
-        run: swift build
+        run: swift build --force-resolved-versions
       # Results go to the Security tab (code scanning alerts). Pull requests
       # from forks and Dependabot get a read-only token, so theirs aren't
       # uploaded; for every run, any finding also fails the job.
