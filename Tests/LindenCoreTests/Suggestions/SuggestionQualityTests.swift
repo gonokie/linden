@@ -221,9 +221,41 @@ struct SuggestionConfidenceTests {
         let result = try await SuggestionEngine(suggester: suggester).suggest(root: fixture.root, rules: [])
         let byName = Dictionary(uniqueKeysWithValues: result.suggestions.map { ($0.source.lastPathComponent, $0) })
         let cvs = try [#require(byName["alpha-cv.txt"]), #require(byName["bravo-resume.txt"])]
-        #expect(cvs[0].folderName == cvs[1].folderName)
+        #expect(cvs.allSatisfy { $0.folderName == "CVs" && $0.isNewFolder })   // named for the kind, not one CV's topic
         #expect(cvs.contains { $0.reason.contains("Like the other CV") })
         #expect(try #require(byName["charlie.txt"]).folderName != cvs[0].folderName)   // other kinds decide on their own
+    }
+
+    @Test("A kind's folder that already exists is used, and photos keep together too")
+    func kindFolderExists() async throws {
+        try FileManager.default.createDirectory(at: fixture.root.appendingPathComponent("photos"), withIntermediateDirectories: false)
+        for name in ["IMG_0063.jpg", "IMG_0064.jpg"] { try fixture.write(name) }
+        let suggester = ScriptedSuggester({ file, _ in FolderProposal(folder: "Topic of \(file.name)", confidence: .medium, reason: "") },
+                                          confirm: { _, _ in false }, kind: { _ in .photo })
+        let result = try await SuggestionEngine(suggester: suggester).suggest(root: fixture.root, rules: [])
+        #expect(result.suggestions.map(\.folderName) == ["photos", "photos"])
+        #expect(result.suggestions.allSatisfy { !$0.isNewFolder })
+    }
+
+    @Test("A folder the file names is still offered, at low, when the check disagrees")
+    func rejectedMentionIsLow() async throws {
+        try FileManager.default.createDirectory(at: fixture.root.appendingPathComponent("DCU"), withIntermediateDirectories: false)
+        try fixture.write("leaver_form.txt", "DCU staff leaver form.")
+        let suggester = ScriptedSuggester({ _, _ in FolderProposal(folder: "Leaver Forms", confidence: .medium, reason: "") },
+                                          confirm: { _, _ in false }, kind: { _ in .form })
+        let suggestion = try #require(try await suggest(with: suggester))
+        #expect(suggestion.folderName == "DCU" && suggestion.confidence == .low)
+        #expect(suggestion.reason.contains("mentions DCU") && suggestion.reason.contains("doubts"))
+    }
+
+    @Test("A CV that names a university still goes with the other CVs")
+    func kindBeatsTextMention() async throws {
+        try FileManager.default.createDirectory(at: fixture.root.appendingPathComponent("DCU"), withIntermediateDirectories: false)
+        try fixture.write("resume.txt", "Skills: Python. Studied at DCU.")
+        let suggester = ScriptedSuggester({ _, _ in FolderProposal(folder: "AI Engineering", confidence: .medium, reason: "") },
+                                          confirm: { _, _ in true }, kind: { _ in .resume })
+        let suggestion = try #require(try await suggest(with: suggester))
+        #expect(suggestion.folderName == "CVs")
     }
 
     @Test("Folders invented earlier in a run aren't matched as mentions")

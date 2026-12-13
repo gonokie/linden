@@ -31,11 +31,26 @@ public enum DocumentKind: String, CaseIterable, Sendable {
 
     /// Personal records whose topic is the kind itself, so they belong
     /// together whatever they say (one CV is about data, the next about
-    /// security). For course material or photos the topic decides instead.
-    public var keepsTogether: Bool {
+    /// security). For course material or articles the topic decides instead.
+    public var keepsTogether: Bool { folderName != nil }
+
+    /// The folder a kind that keeps together gets when no existing folder
+    /// fits: named for the kind, not for the first file's topic. Photos and
+    /// screenshots too: with no text, their "topic" is a guess from what's
+    /// in the picture ("Electronics", "Wood Structures").
+    public var folderName: String? {
         switch self {
-        case .resume, .coverLetter, .invoice, .payslip, .bankStatement, .taxDocument, .ticket, .certificate: true
-        default: false
+        case .resume: "CVs"
+        case .coverLetter: "Cover Letters"
+        case .invoice: "Invoices"
+        case .payslip: "Payslips"
+        case .bankStatement: "Bank Statements"
+        case .taxDocument: "Tax Documents"
+        case .ticket: "Tickets"
+        case .certificate: "Certificates"
+        case .photo: "Photos"
+        case .screenshot: "Screenshots"
+        default: nil
         }
     }
 }
