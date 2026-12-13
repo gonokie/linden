@@ -27,8 +27,11 @@ rm -rf "$OUT"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Helpers"
 
 echo "==> Building $VERSION ($BUILD), universal, release"
-swift build --force-resolved-versions -c release --arch arm64 --arch x86_64 -Xswiftc -warnings-as-errors
-BIN="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)"
+# Its own build folder: a universal build would otherwise change where
+# `swift build` puts the everyday debug build (and break coverage.sh).
+SCRATCH=.build/universal
+swift build --scratch-path "$SCRATCH" --force-resolved-versions -c release --arch arm64 --arch x86_64 -Xswiftc -warnings-as-errors
+BIN="$(swift build --scratch-path "$SCRATCH" -c release --arch arm64 --arch x86_64 --show-bin-path)"
 
 echo "==> Assembling Linden.app"
 cp "$BIN/LindenApp" "$APP/Contents/MacOS/Linden"
@@ -38,6 +41,7 @@ sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD/" packaging/Info.plist >
 plutil -lint -s "$APP/Contents/Info.plist"
 mkdir -p "$APP/Contents/Resources"
 cp LICENSE "$APP/Contents/Resources/LICENSE"
+cp packaging/icon/Linden.icns "$APP/Contents/Resources/Linden.icns"
 
 echo "==> Signing with ${IDENTITY/#-/an ad hoc signature}"
 sign() {
