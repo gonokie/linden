@@ -100,6 +100,9 @@ struct SuggestionEngineTests {
         fixture = try ExecutionFixture()
         try FileManager.default.createDirectory(at: fixture.root.appendingPathComponent("Travel"), withIntermediateDirectories: false)
         try FileManager.default.createDirectory(at: fixture.root.appendingPathComponent(".hidden"), withIntermediateDirectories: false)
+        // An app bundle is a folder on disk, but never a place to put files.
+        try FileManager.default.createDirectory(at: fixture.root.appendingPathComponent("Tool.app/Contents"),
+                                                withIntermediateDirectories: true)
     }
 
     func engine(_ answer: @escaping @Sendable (FileSample, [FolderProfile]) throws -> FolderProposal)
@@ -113,7 +116,7 @@ struct SuggestionEngineTests {
         try fixture.write("invoice.pdf")              // matched by the PDFs rule
         try fixture.write("flight.txt", "Flight BA117 to JFK")
         let (engine, suggester) = engine { _, folders in
-            #expect(folders.map(\.name) == ["Travel"])   // no hidden folders
+            #expect(folders.map(\.name) == ["Travel"])   // no hidden folders or app bundles
             return FolderProposal(folder: "travel", confidence: .high, reason: "A flight.")
         }
         let result = try await engine.suggest(root: fixture.root, rules: fixture.rules)

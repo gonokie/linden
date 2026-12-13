@@ -144,7 +144,7 @@ public final class PlanRunner {
             current.appendPathComponent(name, isDirectory: true)
             var info = stat()
             if lstat(current.path, &info) == 0 {
-                guard info.st_mode & S_IFMT == S_IFDIR else {
+                guard info.st_mode & S_IFMT == S_IFDIR, !PathConfinement.isPackage(current) else {
                     Self.removeEmptyFolders(created)
                     throw .unsafeDestination("\"\(name)\" is not a real folder")
                 }

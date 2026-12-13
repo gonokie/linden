@@ -8,6 +8,8 @@ enum PathConfinementError: Error, Equatable, Sendable {
     case rootUnavailable
     case symbolicLink
     case notADirectory
+    /// An app bundle or other package: a folder on disk, a single item in Finder.
+    case package
     case escapesRoot
 }
 
@@ -37,11 +39,19 @@ public enum PathConfinement {
            let type = attributes[.type] as? FileAttributeType {
             if type == .typeSymbolicLink { throw PathConfinementError.symbolicLink }
             if type != .typeDirectory { throw PathConfinementError.notADirectory }
+            if isPackage(candidate) { throw PathConfinementError.package }
         }
 
         // Defense in depth: FolderName already makes escaping impossible.
         guard isInside(candidate, root: resolvedRoot) else { throw PathConfinementError.escapesRoot }
         return candidate
+    }
+
+    /// Whether `url` is an app bundle or other package (`.app`, `.pages`,
+    /// `.rtfd`, …). Moving files into one can break it, so it's never a
+    /// destination.
+    static func isPackage(_ url: URL) -> Bool {
+        (try? url.resourceValues(forKeys: [.isPackageKey]).isPackage) == true
     }
 
     /// Whether `url` is strictly below `root`, comparing whole path
