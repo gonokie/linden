@@ -4,3 +4,11 @@
 DerivedData/
 dist/
 .DS_Store
+
+# Signing material: never commit (see docs/RELEASING.md)
+*.p12
+*.p8
+*.cer
+*.certSigningRequest
+*.mobileprovision
+*.provisionprofile
