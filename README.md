@@ -1,26 +1,61 @@
 # Linden
 
-**A free, open-source file organizer for macOS, with on-device AI.**
+**A free, open-source alternative to Hazel for macOS, with an AI that runs on
+your Mac and never uploads your files.**
 
-Linden watches the folders you choose and keeps them tidy. You write rules
-for the things you know ("PDFs with *invoice* in them go to Finance"), and an
-on-device model suggests homes for everything else. Nothing leaves your Mac.
+Linden watches the folders you choose, such as Downloads, and keeps them tidy.
+Rules handle the things you know ("PDFs with *invoice* in the name go to
+Invoices/2026"). For everything else, Apple's on-device model suggests a
+folder, and nothing moves until you approve it.
 
-> Early development. Nothing is usable yet. See [docs/OBJECTIVES.md](docs/OBJECTIVES.md)
-> for what we're building and the rules we hold ourselves to.
+<!-- Screenshot or short screen recording of the main window and the
+     Suggestions page goes here: docs/images/linden.png -->
 
-## Principles
+> **Linden is young.** Every change it makes is recorded and can be undone,
+> but try it first on a folder you have a backup of, and
+> [report anything odd](https://github.com/gonokie/linden/issues).
 
-- **Everything free.** No Pro tier, no quotas, no license keys.
-- **Private.** Matching, OCR, and AI run on your Mac.
-- **Safe.** Preview before acting, full history, Undo, Trash instead of delete.
-- **AI that suggests, never acts.** For files no rule matches, Apple's
-  on-device model suggests a folder, using what's already in your folders and
-  where each file was downloaded from. While Linden watches, suggestions are
-  prepared in the background and remembered, so they're ready when you look.
-  Nothing moves until you approve it.
-- **A real app.** A main window to manage folders, rules, and suggestions,
-  plus a menu bar item and a `linden` command-line tool.
+## What it does
+
+- **Rules you can read.** Match files by name, extension, kind, size or date,
+  then move them into folders such as `Invoices/{year}/{month}`, or move them
+  to the Trash. The first matching rule wins.
+- **Preview first.** See exactly what the rules would do before anything
+  happens.
+- **Watches for you.** New files are organized once they've finished
+  downloading. Files still being written are never touched.
+- **AI suggestions for the rest.** For files no rule matches, the on-device
+  model reads the name, the text inside (including text in pictures and
+  scans) and where the file was downloaded from, and suggests one of your
+  existing folders or a new one. Files of a kind that belongs together, such
+  as CVs, invoices, payslips or tickets, go to the same folder.
+- **Every change can be undone.** Linden keeps a history of every move and
+  every file sent to the Trash, and never overwrites a file.
+- **A real Mac app,** with a menu bar item and a `linden` command-line tool
+  for scripts.
+
+## Why Linden
+
+- **Free, completely.** No Pro tier, no trial, no quotas, no license keys.
+- **Private.** Reading files, text recognition and the AI all run on your
+  Mac. Linden makes no network connections, and file names and contents never
+  leave the device.
+- **Safe by design.** Every destination is checked to stay inside the folder
+  you chose; links, app bundles and files that changed since the preview are
+  refused. See [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
+- **Open source,** under the GPL. Read the code, change it, and help build
+  it.
+
+## Requirements
+
+- macOS 26 or later.
+- AI suggestions need a Mac with Apple Intelligence turned on. Rules, Preview,
+  watching and Undo work on any Mac that runs macOS 26.
+
+## Getting Linden
+
+There's no downloadable release yet ([#20](https://github.com/gonokie/linden/issues/20)
+tracks signed builds). For now, build it from source as below.
 
 ## Building
 
@@ -54,6 +89,10 @@ $L undo <entry-id>                                               # put one chang
 ```
 
 ## Contributing
+
+Contributions are welcome. Issues labelled
+[good first issue](https://github.com/gonokie/linden/labels/good%20first%20issue)
+are a good place to start.
 
 Tests come first: add a failing test, then the code. Read
 [docs/OBJECTIVES.md](docs/OBJECTIVES.md) before contributing, especially the
