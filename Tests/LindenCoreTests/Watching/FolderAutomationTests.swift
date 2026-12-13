@@ -151,6 +151,43 @@ struct AutomationServiceTests {
         #expect(try fixture.store.entries(limit: 5).count == 1)
     }
 
+    @Test("Files already in the folder are organized when watching starts", .timeLimit(.minutes(1)))
+    func catchesUpAtStart() async throws {
+        let fixture = try ExecutionFixture()
+        try fixture.write("waiting.pdf", "arrived while Linden wasn't watching")
+        try await Task.sleep(for: .seconds(1.5))   // long before watching starts, so FSEvents won't report it
+        let service = AutomationService(runner: fixture.runner, settleDelay: 0.3)
+        service.setFolders([WatchedFolder(url: fixture.root, rules: fixture.rules, isEnabled: true)])
+        service.start()
+        defer { service.stop() }
+
+        // No file event at all: only the catch-up at start can move it.
+        let moved = fixture.root.appendingPathComponent("Docs")
+        for _ in 0..<100 where !FileManager.default.fileExists(atPath: moved.path) {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(!fixture.exists(fixture.root.appendingPathComponent("waiting.pdf")))
+    }
+
+    @Test("A folder turned on while watching is caught up too", .timeLimit(.minutes(1)))
+    func catchesUpWhenEnabled() async throws {
+        let fixture = try ExecutionFixture()
+        try fixture.write("waiting.pdf", "arrived while the folder was off")
+        let service = AutomationService(runner: fixture.runner, settleDelay: 0.3)
+        service.setFolders([WatchedFolder(url: fixture.root, rules: fixture.rules, isEnabled: false)])
+        service.start()
+        defer { service.stop() }
+        try await Task.sleep(for: .milliseconds(800))
+        #expect(fixture.exists(fixture.root.appendingPathComponent("waiting.pdf")))   // off: left alone
+
+        service.setFolders([WatchedFolder(url: fixture.root, rules: fixture.rules, isEnabled: true)])
+        let moved = fixture.root.appendingPathComponent("Docs")
+        for _ in 0..<100 where !FileManager.default.fileExists(atPath: moved.path) {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(!fixture.exists(fixture.root.appendingPathComponent("waiting.pdf")))
+    }
+
     @Test("Stopping while a check is pending doesn't stop later automatic runs", .timeLimit(.minutes(1)))
     func restartWhilePending() async throws {
         let fixture = try ExecutionFixture()

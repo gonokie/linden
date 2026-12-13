@@ -22,8 +22,9 @@ struct FolderDetailView: View {
                     Text((folder.url.path as NSString).abbreviatingWithTildeInPath)
                         .textSelection(.enabled)
                 }
-                Toggle("Organize new files automatically",
+                Toggle("Organize files automatically",
                        isOn: Binding(get: { folder.isEnabled }, set: { model.setEnabled($0, for: folder.id) }))
+                    .help("Applies the rules to files already here and to new ones as they arrive. Use Preview to see what would move.")
             }
 
             Section {

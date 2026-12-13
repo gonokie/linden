@@ -42,8 +42,9 @@ folder, and nothing moves until you approve it.
   to the Trash. The first matching rule wins.
 - **Preview first.** See exactly what the rules would do before anything
   happens.
-- **Watches for you.** New files are organized once they've finished
-  downloading. Files still being written are never touched.
+- **Watches for you.** Files already in the folder, and new ones as they
+  arrive, are organized once they've finished downloading. Files still being
+  written are never touched.
 - **AI suggestions for the rest.** For files no rule matches, the on-device
   model reads the name, the text inside (including text in pictures and
   scans) and where the file was downloaded from, and suggests one of your

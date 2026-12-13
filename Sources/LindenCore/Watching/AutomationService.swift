@@ -97,9 +97,13 @@ public final class AutomationService: @unchecked Sendable {
 
     public func setFolders(_ newFolders: [WatchedFolder]) {
         queue.async { [self] in
+            let wasEnabled = Set(folders.filter(\.isEnabled).map(\.id))
             folders = newFolders
             automation.setFolders(newFolders)
-            if isRunning { watchEnabledFolders() }
+            guard isRunning else { return }
+            watchEnabledFolders()
+            // A folder just added or turned on may already hold files.
+            catchUp(newFolders.filter { $0.isEnabled && !wasEnabled.contains($0.id) })
         }
     }
 
@@ -109,6 +113,9 @@ public final class AutomationService: @unchecked Sendable {
             isRunning = true
             watcher = FSEventsWatcher(queue: queue) { [weak self] root in self?.changed(root) }
             watchEnabledFolders()
+            // FSEvents only reports changes from now on: look at what
+            // arrived while Linden wasn't watching.
+            catchUp(folders.filter(\.isEnabled))
         }
     }
 
@@ -131,6 +138,14 @@ public final class AutomationService: @unchecked Sendable {
 
     private func watchEnabledFolders() {
         watcher?.watch(folders.filter(\.isEnabled).map(\.url))
+    }
+
+    /// Treats each folder as changed, so its settled files are organized on
+    /// the next checks. The settle delay still applies.
+    private func catchUp(_ folders: [WatchedFolder]) {
+        guard !folders.isEmpty else { return }
+        for folder in folders { automation.markChanged(folder.url) }
+        scheduleTick()
     }
 
     private func changed(_ root: URL) {
