@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Linden — open-source file organizer for macOS
+     SPDX-License-Identifier: GPL-3.0-or-later
+     __VERSION__ and __BUILD__ are filled in by scripts/package.sh. -->
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key>
+    <string>dev.gonokie.linden</string>
+    <key>CFBundleName</key>
+    <string>Linden</string>
+    <key>CFBundleDisplayName</key>
+    <string>Linden</string>
+    <key>CFBundleExecutable</key>
+    <string>Linden</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>__VERSION__</string>
+    <key>CFBundleVersion</key>
+    <string>__BUILD__</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>26.0</string>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.productivity</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSHumanReadableCopyright</key>
+    <string>Copyright © 2026 Linden contributors. Free software under the GNU GPL v3 or later.</string>
+</dict>
+</plist>

@@ -67,7 +67,7 @@ jobs:
   release:
     name: Release build
     runs-on: macos-26
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -76,8 +76,8 @@ jobs:
         run: |
           sudo xcode-select -switch "$(ls -1d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -n 1)/Contents/Developer"
           swift --version
-      - name: Build optimized (warnings are errors)
-        run: swift build --force-resolved-versions -c release -Xswiftc -warnings-as-errors
+      - name: Build, package and sign ad hoc (universal, warnings are errors)
+        run: scripts/package.sh
 
   unused:
     name: Unused code
