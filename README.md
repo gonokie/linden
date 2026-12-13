@@ -92,11 +92,9 @@ $L undo <entry-id>                                               # put one chang
 
 Contributions are welcome. Issues labelled
 [good first issue](https://github.com/gonokie/linden/labels/good%20first%20issue)
-are a good place to start.
-
-Tests come first: add a failing test, then the code. Read
-[docs/OBJECTIVES.md](docs/OBJECTIVES.md) before contributing, especially the
-section on reusing code from other GPL projects.
+are a good place to start. See [CONTRIBUTING.md](CONTRIBUTING.md). In short:
+tests come first, and [docs/OBJECTIVES.md](docs/OBJECTIVES.md) wins over
+everything else.
 
 Security issues: see [SECURITY.md](SECURITY.md).
 
