@@ -11,6 +11,8 @@
     <string>Linden</string>
     <key>CFBundleDisplayName</key>
     <string>Linden</string>
+    <key>CFBundleIconFile</key>
+    <string>Linden</string>
     <key>CFBundleExecutable</key>
     <string>Linden</string>
     <key>CFBundlePackageType</key>
