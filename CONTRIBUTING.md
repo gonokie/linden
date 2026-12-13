@@ -15,6 +15,7 @@ merged.
 - For anything bigger than a small fix, open an issue first (or comment on
   an existing one), so we can agree on the approach before you write it.
 - **Security problems don't go in public issues.** See [SECURITY.md](SECURITY.md).
+- Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Setting up
 
