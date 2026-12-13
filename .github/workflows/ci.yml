@@ -14,8 +14,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.kind.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Code, or documentation only?
+        id: kind
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Pushes to main always run everything.
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" && "$(scripts/docs-only.sh "$BASE" "$HEAD")" == "true" ]]; then
+            echo "Documentation only: builds, tests and analysis are skipped."
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          fi
+
   test:
     name: Build, test and coverage
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: macos-26
     timeout-minutes: 25
     steps:
@@ -47,6 +74,7 @@ jobs:
 
   sanitizers:
     name: Tests under ${{ matrix.sanitizer }} sanitizer
+    needs: changes
     runs-on: macos-26
     timeout-minutes: 25
     strategy:
@@ -54,20 +82,27 @@ jobs:
       matrix:
         sanitizer: [thread, address]
     steps:
+      # Skipped step by step, not as a job: a skipped matrix job reports
+      # its name unexpanded, and the required checks would never arrive.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.changes.outputs.code == 'true'
         with:
           persist-credentials: false
       - name: Toolchain
+        if: needs.changes.outputs.code == 'true'
         run: |
           sudo xcode-select -switch "$(ls -1d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -n 1)/Contents/Developer"
           swift --version
       - name: Test
+        if: needs.changes.outputs.code == 'true'
         run: swift test --force-resolved-versions --sanitize=${{ matrix.sanitizer }}
 
   release:
     name: Release build
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: macos-26
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -76,11 +111,13 @@ jobs:
         run: |
           sudo xcode-select -switch "$(ls -1d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -n 1)/Contents/Developer"
           swift --version
-      - name: Build optimized (warnings are errors)
-        run: swift build --force-resolved-versions -c release -Xswiftc -warnings-as-errors
+      - name: Build, package and sign ad hoc (universal, warnings are errors)
+        run: scripts/package.sh
 
   unused:
     name: Unused code
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: macos-26
     timeout-minutes: 25
     env:
