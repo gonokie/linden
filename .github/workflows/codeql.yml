@@ -1,0 +1,48 @@
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 4 * * 1"   # weekly, for newly published queries
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: CodeQL security analysis
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: |
+          sudo xcode-select -switch "$(ls -1d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -n 1)/Contents/Developer"
+          swift --version
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          languages: swift
+          build-mode: manual
+          queries: security-extended
+      - name: Build
+        run: swift build
+      # Code scanning alerts need GitHub Advanced Security on a private
+      # repository, so results aren't uploaded; any finding fails the job.
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          upload: never
+          output: codeql-results
+      - name: Fail on findings
+        run: |
+          count=$(jq '[.runs[].results[]] | length' codeql-results/*.sarif)
+          jq -r '.runs[].results[] | "\(.ruleId): \(.message.text) (\(.locations[0].physicalLocation.artifactLocation.uri):\(.locations[0].physicalLocation.region.startLine))"' codeql-results/*.sarif
+          echo "CodeQL findings: $count"
+          test "$count" -eq 0

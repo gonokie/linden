@@ -15,25 +15,66 @@ concurrency:
 
 jobs:
   test:
+    name: Build, test and coverage
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: |
+          sudo xcode-select -switch "$(ls -1d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -n 1)/Contents/Developer"
+          swift --version
+      - name: Build (warnings are errors)
+        run: swift build --build-tests -Xswiftc -warnings-as-errors
+      - name: Test with coverage (LindenCore at least 85%)
+        run: scripts/coverage.sh
+      - name: Keep the coverage report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: .build/coverage/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  sanitizers:
+    name: Tests under ${{ matrix.sanitizer }} sanitizer
+    runs-on: macos-26
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitizer: [thread, address]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: |
+          sudo xcode-select -switch "$(ls -1d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -n 1)/Contents/Developer"
+          swift --version
+      - name: Test
+        run: swift test --sanitize=${{ matrix.sanitizer }}
+
+  release:
+    name: Release build
     runs-on: macos-26
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
       - name: Toolchain
         run: |
           sudo xcode-select -switch "$(ls -1d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -n 1)/Contents/Developer"
           swift --version
-
-      - name: Build (warnings are errors)
-        run: swift build --build-tests -Xswiftc -warnings-as-errors
-
-      - name: Test
-        run: swift test --skip-build
+      - name: Build optimized (warnings are errors)
+        run: swift build -c release -Xswiftc -warnings-as-errors
 
   lint:
+    name: Lint
     runs-on: macos-26
     timeout-minutes: 10
     steps:
@@ -42,3 +83,21 @@ jobs:
           persist-credentials: false
       - name: SwiftLint (pinned version, checksum-verified)
         run: scripts/lint.sh
+
+  policy:
+    name: Project rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Licence headers, on-device only, layout, nothing paid
+        run: scripts/policy.sh
+      - name: No co-author or AI attribution lines in this pull request's commits
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: scripts/policy.sh "$BASE..$HEAD"
