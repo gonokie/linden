@@ -143,8 +143,11 @@ public final class AutomationService: @unchecked Sendable {
         guard isRunning, !tickScheduled else { return }
         tickScheduled = true
         queue.asyncAfter(deadline: .now() + tickInterval) { [weak self] in
-            guard let self, isRunning else { return }
+            guard let self else { return }
+            // Cleared first, even when stopped: otherwise a restart would
+            // find a check "already scheduled" and never run one again.
             tickScheduled = false
+            guard isRunning else { return }
             for report in automation.process(now: Date()) { onReport(report) }
             if automation.hasPendingWork { scheduleTick() }
         }

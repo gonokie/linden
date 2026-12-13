@@ -150,4 +150,28 @@ struct AutomationServiceTests {
         #expect(!fixture.exists(fixture.root.appendingPathComponent("dropped.pdf")))
         #expect(try fixture.store.entries(limit: 5).count == 1)
     }
+
+    @Test("Stopping while a check is pending doesn't stop later automatic runs", .timeLimit(.minutes(1)))
+    func restartWhilePending() async throws {
+        let fixture = try ExecutionFixture()
+        let service = AutomationService(runner: fixture.runner, settleDelay: 0.6)   // a check every 0.3 s
+        service.setFolders([WatchedFolder(url: fixture.root, rules: fixture.rules, isEnabled: true)])
+        service.start()
+        defer { service.stop() }
+        try await Task.sleep(for: .milliseconds(500))   // let FSEvents attach
+
+        try fixture.write("note.txt", "no rule matches this")   // schedules a check…
+        try await Task.sleep(for: .milliseconds(250))
+        service.stop()                                         // …that fires while stopped
+        try await Task.sleep(for: .milliseconds(600))
+        service.start()
+        try await Task.sleep(for: .milliseconds(500))
+
+        try fixture.write("dropped.pdf", "hello")
+        let moved = fixture.root.appendingPathComponent("Docs")
+        for _ in 0..<100 where !FileManager.default.fileExists(atPath: moved.path) {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(!fixture.exists(fixture.root.appendingPathComponent("dropped.pdf")))
+    }
 }
