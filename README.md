@@ -28,7 +28,7 @@ Invoices/2026"). For everything else, Apple's on-device model suggests a
 folder, and nothing moves until you approve it.
 
 <p align="center">
-  <img src="docs/images/suggestions.png" alt="Linden's Suggestions page: the on-device model suggests a folder for each file no rule matches, with a reason and a confidence, and waits for approval" width="860">
+  <img src="docs/images/demo.gif" alt="Linden's Suggestions page: while it reads \"Preparing… 3 files left\", the on-device model suggests an existing folder for each file no rule matches, such as Travel, Recipes or Home Renovation, with a reason and a confidence, and waits for approval" width="860">
 </p>
 
 > **Public beta.** Every change Linden makes is recorded and can be undone,
