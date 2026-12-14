@@ -85,7 +85,7 @@ drag Linden to Applications. Each release is signed with a Developer ID and
 notarized by Apple, and comes with its SHA-256 checksum:
 
 ```sh
-shasum -a 256 -c Linden-0.1.0.dmg.sha256
+shasum -a 256 -c Linden-0.2.0.dmg.sha256
 ```
 
 The `linden` command-line tool is inside the app. To use it from Terminal:

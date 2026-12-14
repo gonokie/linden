@@ -1,0 +1,18 @@
+name: Feature request
+description: An idea for Linden
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The problem or the folder you want tidied, in your own words. Made-up file names are fine.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+  - type: markdown
+    attributes:
+      value: Linden stays free with no paid tier, and never sends file names or contents off your Mac, so ideas that need either won't fit (see docs/OBJECTIVES.md).

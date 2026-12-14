@@ -1,0 +1,52 @@
+name: Bug report
+description: Something Linden did wrong, or didn't do
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting this. Please don't include real file names or contents from your Mac; made-up names that show the problem are perfect.
+        Security problems go to private vulnerability reporting instead (see SECURITY.md).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Watch a folder with this rule: …
+        2. Add a file named …
+        3. …
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of Linden?
+      options: [Rules or Preview, Watching, AI suggestions, Activity or Undo, Command-line tool, Installing or launching, Something else]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Linden version
+      description: Linden → About Linden
+      placeholder: "0.2.0"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version, and Apple silicon or Intel
+      placeholder: "macOS 26.2, Apple silicon"
+    validations:
+      required: true
+  - type: dropdown
+    id: ai
+    attributes:
+      label: Is Apple Intelligence turned on?
+      options: ["Yes", "No", "Not sure"]
