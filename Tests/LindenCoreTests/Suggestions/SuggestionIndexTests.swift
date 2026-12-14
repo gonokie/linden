@@ -353,14 +353,14 @@ struct IndexedSuggestionTests {
         #expect(try await engine(housing).suggest(root: fixture.root, rules: []).suggestions.isEmpty)
     }
 
-    @Test("Progress is reported as each answer arrives")
+    @Test("Progress is reported before the first question and as each answer arrives")
     func progress() async throws {
         for name in ["alpha", "bravo"] { try fixture.write("\(name).txt") }
         let counts = Counter()
         _ = try await engine(housing).suggest(root: fixture.root, rules: []) { partial in
             counts.append(partial.suggestions.count)
         }
-        #expect(counts.values == [1, 2])
+        #expect(counts.values == [0, 1, 2])
     }
 }
 

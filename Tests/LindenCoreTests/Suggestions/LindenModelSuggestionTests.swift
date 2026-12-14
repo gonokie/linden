@@ -39,6 +39,28 @@ struct LindenModelSuggestionTests {
         #expect(model.activity.isEmpty)
     }
 
+    @Test("While finding, the status counts the files still waiting for the model")
+    func statusCountsFilesWaiting() async throws {
+        let gated = GatedSuggester()
+        let (model, id) = try makeModel(suggester: gated)
+        for name in ["alpha", "bravo", "charlie"] { try fixture.write("\(name).txt") }
+        #expect(model.suggestionStatus(for: id) == nil)
+
+        let finding = Task { await model.findSuggestions(in: id) }
+        await gated.entered()
+        #expect(model.suggestionStatus(for: id) == "Finding… 3 files left")
+        await gated.open()
+        await finding.value
+        #expect(model.suggestionStatus(for: id) == nil)
+    }
+
+    @Test("The status reads naturally for one file, none, and background preparation")
+    func statusWording() {
+        #expect(LindenModel.suggestionStatus(preparing: false, filesWaiting: 1) == "Finding… 1 file left")
+        #expect(LindenModel.suggestionStatus(preparing: true, filesWaiting: 12) == "Preparing… 12 files left")
+        #expect(LindenModel.suggestionStatus(preparing: true, filesWaiting: 0) == "Preparing…")
+    }
+
     @Test("Approving moves the file, records it in Activity, and clears the suggestion")
     func approve() async throws {
         let (model, id) = try makeModel(suggester: travel)
@@ -122,5 +144,49 @@ struct LindenModelSuggestionTests {
         model.dismiss(suggestion.id, in: id)
         await model.findSuggestions(in: id)
         #expect(model.suggestions(for: id).isEmpty)
+    }
+}
+
+/// Holds the first question until the test opens it, so the test can look
+/// at the app while a run is under way.
+private final class GatedSuggester: FolderSuggester, @unchecked Sendable {
+    private let gate = Gate()
+
+    func entered() async { await gate.waitUntilEntered() }
+    func open() async { await gate.open() }
+
+    func chooseExisting(for file: FileSample, among folders: [FolderProfile]) async throws -> FolderChoice {
+        FolderChoice(folder: nil, fileIs: "", kind: nil)
+    }
+
+    func confirm(_ file: FileSample, belongsIn folder: FolderProfile) async throws -> Bool? { nil }
+
+    func proposeNewFolder(for file: FileSample, existingFolders: [FolderProfile]) async throws -> FolderProposal {
+        await gate.pass()
+        return FolderProposal(folder: "Notes", confidence: .low, reason: "")
+    }
+}
+
+private actor Gate {
+    private var isOpen = false
+    private var hasEntered = false
+    private var waitingToPass: [CheckedContinuation<Void, Never>] = []
+    private var waitingForEntry: [CheckedContinuation<Void, Never>] = []
+
+    func pass() async {
+        hasEntered = true
+        waitingForEntry.forEach { $0.resume() }
+        waitingForEntry = []
+        if !isOpen { await withCheckedContinuation { waitingToPass.append($0) } }
+    }
+
+    func waitUntilEntered() async {
+        if !hasEntered { await withCheckedContinuation { waitingForEntry.append($0) } }
+    }
+
+    func open() {
+        isOpen = true
+        waitingToPass.forEach { $0.resume() }
+        waitingToPass = []
     }
 }

@@ -189,6 +189,17 @@ struct SuggestionEngineTests {
         #expect(suggester.asked.count == 2)
     }
 
+    @Test("Progress counts the files still waiting for the model, including those left for later runs")
+    func filesWaiting() async throws {
+        for name in ["alpha", "bravo", "charlie", "delta", "echo"] { try fixture.write("\(name).txt") }
+        let (_, suggester) = engine { _, _ in FolderProposal(folder: "Travel", confidence: .low, reason: "") }
+        let seen = Counts()
+        let result = try await SuggestionEngine(suggester: suggester, limit: 2)
+            .suggest(root: fixture.root, rules: fixture.rules) { partial in await seen.add(partial.filesWaiting) }
+        #expect(await seen.values == [5, 4, 3])
+        #expect(result.filesWaiting == 3 && result.hasMore)
+    }
+
     @Test("Approving a suggestion moves the file through the normal runner, with history and Undo")
     func approval() async throws {
         let file = try fixture.write("flight.txt")
@@ -213,4 +224,9 @@ struct SuggestionEngineTests {
         let report = fixture.runner.execute(Plan(steps: [suggestion.plannedStep(root: fixture.root)]))
         #expect(report.failures.map(\.reason) == [.sourceChanged])
     }
+}
+
+private actor Counts {
+    var values: [Int] = []
+    func add(_ value: Int) { values.append(value) }
 }

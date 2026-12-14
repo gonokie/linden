@@ -38,9 +38,9 @@ struct SuggestionsView: View {
                     }
                     .font(.caption).foregroundStyle(.secondary)
                     Spacer()
-                    if let folderID, model.isFindingSuggestions || model.preparingFolders.contains(folderID) {
+                    if let folderID, let status = model.suggestionStatus(for: folderID) {
                         ProgressView().controlSize(.small)
-                        Text(model.isFindingSuggestions ? "Finding…" : "Preparing…").font(.caption).foregroundStyle(.secondary)
+                        Text(status).font(.caption).foregroundStyle(.secondary).monospacedDigit()
                     }
                     Button("Find Suggestions") {
                         guard let folderID else { return }

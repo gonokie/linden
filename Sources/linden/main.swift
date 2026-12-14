@@ -170,7 +170,7 @@ case ("suggest", 3):
                 for problem in result.problems where problem.message != SuggestionEngine.failedEarlier {
                     reasons[problem.url] = reasons[problem.url] ?? problem.message
                 }
-                FileHandle.standardError.write(Data("asked about \(asked) groups so far…\n".utf8))
+                FileHandle.standardError.write(Data("asked about \(asked) groups so far, \(result.filesWaiting) files left…\n".utf8))
             } while result.hasMore
             print("Suggestions for files no rule matches (nothing was changed), "
                   + "\(Int(Date().timeIntervalSince(start)))s for \(asked) model questions\n")

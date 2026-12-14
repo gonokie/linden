@@ -137,6 +137,9 @@ public struct SuggestionResult: Sendable, Equatable {
     public var asked = 0
     /// Whether files were left for a later run because of the limit.
     public var hasMore = false
+    /// Files still waiting for the model: while a run goes on, those not yet
+    /// asked about; at its end, those left for a later run.
+    public var filesWaiting = 0
 }
 
 /// Asks the model about files no rule matches, then treats every answer as
@@ -163,8 +166,8 @@ public struct SuggestionEngine: Sendable {
         self.contentCache = contentCache
     }
 
-    /// Newest files first. `progress` gets the results so far after each
-    /// answer from the model. Stops between answers when the task is cancelled.
+    /// Newest files first. `progress` gets the results so far before the
+    /// first question and after each answer from the model. Stops between answers when the task is cancelled.
     public func suggest(root: URL, rules: [Rule], now: Date = Date(),
                         progress: (@Sendable (SuggestionResult) async -> Void)? = nil) async throws -> SuggestionResult {
         let resolvedRoot = root.standardizedFileURL.resolvingSymlinksInPath()
@@ -177,15 +180,17 @@ public struct SuggestionEngine: Sendable {
 
         var result = SuggestionResult()
         var claimed = Set<String>()
-        for group in Self.newestFirst(SeriesGrouper.group(unmatched)) {
-            let members = undismissed(group)
-            guard !members.isEmpty else { continue }
-            var decision = cachedDecision(for: members)
-            if decision == nil, failedRecently(members) {
+        let groups = pendingGroups(unmatched)
+        result.filesWaiting = groups.filter(\.needsModel).map(\.members.count).reduce(0, +)
+        if result.filesWaiting > 0, let progress { await progress(result) }
+        for group in groups {
+            let members = group.members
+            var decision = group.cached
+            if group.failedRecently {
                 result.problems += members.map { SuggestionProblem(url: $0.url, message: Self.failedEarlier) }
                 continue
             }
-            let needsModel = decision == nil
+            let needsModel = group.needsModel
             if needsModel {
                 guard result.asked < limit else {
                     result.hasMore = true
@@ -193,6 +198,7 @@ public struct SuggestionEngine: Sendable {
                 }
                 try Task.checkCancellation()
                 result.asked += 1
+                result.filesWaiting -= members.count
             }
             do {
                 if needsModel {
@@ -217,20 +223,6 @@ public struct SuggestionEngine: Sendable {
         return result
     }
 
-    private func undismissed(_ group: [FileInfo]) -> [FileInfo] {
-        group.filter { info in
-            guard let index, let snapshot = info.snapshot else { return true }
-            return !((try? index.isDismissed(info.url, snapshot: snapshot)) ?? false)
-        }
-    }
-
-    private static func newestFirst(_ groups: [[FileInfo]]) -> [[FileInfo]] {
-        groups.enumerated().sorted { first, second in
-            let newest = (first.element.map(\.modified).max() ?? .distantPast, second.element.map(\.modified).max() ?? .distantPast)
-            return newest.0 != newest.1 ? newest.0 > newest.1 : first.offset < second.offset
-        }.map(\.element)
-    }
-
     private func sample(for group: [FileInfo]) async -> FileSample {
         var excerpts: [String?] = []
         for info in group.prefix(4) { excerpts.append(await contentCache.read(info)) }
@@ -243,7 +235,7 @@ public struct SuggestionEngine: Sendable {
     }
 
     /// The remembered answer, if every file in the group has the same one.
-    private func cachedDecision(for group: [FileInfo]) -> Decision? {
+    func cachedDecision(for group: [FileInfo]) -> Decision? {
         guard let index else { return nil }
         let answers = group.map { info in info.snapshot.flatMap { try? index.answer(for: info.url, snapshot: $0) } }
         guard let first = answers.first ?? nil, answers.allSatisfy({ $0 == first }),
@@ -254,7 +246,7 @@ public struct SuggestionEngine: Sendable {
 
     public static let failedEarlier = "No usable suggestion earlier; Linden will try again in an hour or when the file changes."
 
-    private func failedRecently(_ group: [FileInfo]) -> Bool {
+    func failedRecently(_ group: [FileInfo]) -> Bool {
         guard let index else { return false }
         return group.allSatisfy { info in
             info.snapshot.map { (try? index.failedRecently(info.url, snapshot: $0)) ?? false } ?? false
