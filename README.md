@@ -1,35 +1,28 @@
 <p align="center">
-  <img src="docs/images/icon.png" width="128" height="128" alt="Linden app icon: a linden leaf">
+  <img src="docs/images/icon.png" width="160" height="160" alt="Linden app icon: a two-tone leaf with a small tree inside">
 </p>
 
-<h1 align="center">Linden</h1>
+# Linden
 
-<p align="center">
-  <strong>A free, open-source alternative to Hazel for macOS, with an AI that runs on your Mac and never uploads your files.</strong>
-</p>
+[![CI](https://github.com/gonokie/linden/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gonokie/linden/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/gonokie/linden/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/gonokie/linden/actions/workflows/codeql.yml)
+[![Release](https://img.shields.io/github/v/release/gonokie/linden?include_prereleases&label=release)](https://github.com/gonokie/linden/releases/latest)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
+![macOS 26 or later](https://img.shields.io/badge/macOS-26%2B-black?logo=apple)
 
-<p align="center">
-  <a href="https://github.com/gonokie/linden/actions/workflows/ci.yml"><img src="https://github.com/gonokie/linden/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-  <a href="https://github.com/gonokie/linden/actions/workflows/codeql.yml"><img src="https://github.com/gonokie/linden/actions/workflows/codeql.yml/badge.svg?branch=main" alt="CodeQL"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue" alt="License: GPL-3.0-or-later"></a>
-  <a href="https://github.com/gonokie/linden/releases/latest"><img src="https://img.shields.io/github/v/release/gonokie/linden?include_prereleases&label=release" alt="Latest release"></a>
-  <img src="https://img.shields.io/badge/macOS-26%2B-black?logo=apple" alt="macOS 26 or later">
-</p>
+**A free, open-source Hazel alternative for macOS, with AI that runs on your
+Mac.** Linden watches the folders you choose, such as Downloads, and keeps
+them tidy. Rules handle the things you know ("PDFs with *invoice* in the name
+go to Invoices/2026"); for everything else, Apple's on-device model suggests
+a folder, and nothing moves until you approve it. Your files never leave your
+Mac.
 
-<p align="center">
-  <a href="https://github.com/gonokie/linden/releases/latest"><strong>Download</strong></a> ·
-  <a href="#what-it-does">Features</a> ·
-  <a href="CONTRIBUTING.md">Contribute</a>
-</p>
+<img src="docs/images/walkthrough.gif" width="100%" alt="A walkthrough of Linden on a demo Downloads folder: preview what three rules would do, turn on automatic organizing, watch new downloads get filed in Activity, then see the on-device model suggest an existing folder for each remaining file and approve them">
 
-Linden watches the folders you choose, such as Downloads, and keeps them tidy.
-Rules handle the things you know ("PDFs with *invoice* in the name go to
-Invoices/2026"). For everything else, Apple's on-device model suggests a
-folder, and nothing moves until you approve it.
-
-<p align="center">
-  <img src="docs/images/walkthrough.gif" alt="A walkthrough of Linden on a demo Downloads folder: preview what three rules would do, turn on automatic organizing, watch new downloads get filed in Activity, then see the on-device model suggest an existing folder for each remaining file and approve them" width="860">
-</p>
+Recorded on a made-up Downloads folder from
+[`scripts/demo-folder.sh`](scripts/demo-folder.sh); the cursor and captions
+were added afterwards. **[Download the latest release](https://github.com/gonokie/linden/releases/latest)**
+· [What it does](#what-it-does) · [Contribute](CONTRIBUTING.md)
 
 > **Public beta.** Every change Linden makes is recorded and can be undone,
 > but try it first on a folder you have a backup of, and
