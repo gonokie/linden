@@ -28,7 +28,7 @@ Invoices/2026"). For everything else, Apple's on-device model suggests a
 folder, and nothing moves until you approve it.
 
 <p align="center">
-  <img src="docs/images/demo.gif" alt="Linden's Suggestions page: while it reads \"Preparing… 3 files left\", the on-device model suggests an existing folder for each file no rule matches, such as Travel, Recipes or Home Renovation, with a reason and a confidence, and waits for approval" width="860">
+  <img src="docs/images/walkthrough.gif" alt="A walkthrough of Linden on a demo Downloads folder: preview what three rules would do, turn on automatic organizing, watch new downloads get filed in Activity, then see the on-device model suggest an existing folder for each remaining file and approve them" width="860">
 </p>
 
 > **Public beta.** Every change Linden makes is recorded and can be undone,
@@ -56,7 +56,13 @@ folder, and nothing moves until you approve it.
   for scripts.
 
 <p align="center">
-  <img src="docs/images/preview.png" alt="A watched Downloads folder with its rules, and a preview of what they would do before anything moves" width="860">
+  <img src="docs/images/preview.png" alt="A watched Downloads folder with three rules, and a preview of what they would do before anything moves: an invoice to Invoices/2026, screenshots to Screenshots/2026-12, and an old disk image to the Trash" width="860">
+  <br><em>Rules in plain English, with a preview before anything moves.</em>
+</p>
+
+<p align="center">
+  <img src="docs/images/suggestions.png" alt="The Suggestions page: the on-device model suggests an existing folder for each file no rule matches, such as Home Renovation, Travel and Recipes, each with a reason and High confidence, waiting for approval" width="860">
+  <br><em>For everything else, the on-device model suggests a folder, and waits for you.</em>
 </p>
 
 ## Why Linden
