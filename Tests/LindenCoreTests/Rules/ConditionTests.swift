@@ -117,6 +117,22 @@ struct ConditionTests {
         #expect(!matches(.openedBefore(daysAgo: 30), bare))
         #expect(!matches(.openedWithin(days: 30), bare))
     }
+
+    @Test("Only conditions whose answer can change with time are time-based")
+    func timeBased() {
+        #expect(Condition.modifiedBefore(daysAgo: 30).isTimeBased)
+        #expect(Condition.modifiedWithin(days: 7).isTimeBased)
+        #expect(Condition.addedBefore(daysAgo: 30).isTimeBased)
+        #expect(Condition.addedWithin(days: 7).isTimeBased)
+        #expect(Condition.createdBefore(daysAgo: 365).isTimeBased)
+        #expect(Condition.createdWithin(days: 30).isTimeBased)
+        #expect(Condition.openedBefore(daysAgo: 180).isTimeBased)
+        #expect(Condition.openedWithin(days: 3).isTimeBased)
+        #expect(!Condition.nameContains(text: "invoice").isTimeBased)
+        #expect(!Condition.extensionIs(anyOf: ["pdf"]).isTimeBased)
+        #expect(!Condition.kindIs(kind: .pdf).isTimeBased)
+        #expect(!Condition.sizeAtLeast(bytes: 1).isTimeBased)
+    }
 }
 
 @Suite("Rules")

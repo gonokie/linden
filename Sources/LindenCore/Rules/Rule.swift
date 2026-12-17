@@ -71,6 +71,21 @@ public enum Condition: Codable, Hashable, Sendable {
         }
     }
 
+    /// True when the answer can change while nothing in the folder changes, so
+    /// the folder has to be re-checked on a timer rather than on a file event.
+    public var isTimeBased: Bool {
+        switch self {
+        case .modifiedBefore, .modifiedWithin,
+             .addedBefore, .addedWithin,
+             .createdBefore, .createdWithin,
+             .openedBefore, .openedWithin:
+            return true
+        case .nameContains, .nameStartsWith, .nameEndsWith, .extensionIs, .kindIs,
+             .sizeAtLeast, .sizeAtMost, .downloadedFrom:
+            return false
+        }
+    }
+
     /// Case- and accent-insensitive search. Blank text never matches, so an
     /// unfinished rule can't accidentally match every file.
     private static func find(_ text: String, in name: String, options: String.CompareOptions) -> Bool {

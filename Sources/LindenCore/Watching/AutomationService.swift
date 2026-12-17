@@ -76,22 +76,27 @@ public final class AutomationService: @unchecked Sendable {
     private let automation: FolderAutomation
     private let runner: PlanRunner
     private let tickInterval: TimeInterval
+    private let periodicInterval: TimeInterval
     private let onReport: @Sendable (RunReport) -> Void
     private let onChange: @Sendable (URL) -> Void
     private var watcher: FSEventsWatcher?
+    private var periodicTimer: DispatchSourceTimer?
     private var folders: [WatchedFolder] = []
     private var isRunning = false
     private var tickScheduled = false
 
     /// `onChange` gets the watched folder's URL whenever something in it
     /// changes, matched or not (used to prepare AI suggestions).
-    public init(runner: PlanRunner, settleDelay: TimeInterval = 2,
+    /// `periodicInterval` is how often folders with time-based rules are
+    /// re-checked when nothing in them changes.
+    public init(runner: PlanRunner, settleDelay: TimeInterval = 2, periodicInterval: TimeInterval = 3_600,
                 onChange: @escaping @Sendable (URL) -> Void = { _ in },
                 onReport: @escaping @Sendable (RunReport) -> Void = { _ in }) {
         self.runner = runner
         self.onChange = onChange
-        automation = FolderAutomation(runner: runner, settleDelay: settleDelay)
+        automation = FolderAutomation(runner: runner, settleDelay: settleDelay, periodicInterval: periodicInterval)
         tickInterval = max(0.1, settleDelay / 2)
+        self.periodicInterval = periodicInterval
         self.onReport = onReport
     }
 
@@ -113,6 +118,7 @@ public final class AutomationService: @unchecked Sendable {
             isRunning = true
             watcher = FSEventsWatcher(queue: queue) { [weak self] root in self?.changed(root) }
             watchEnabledFolders()
+            startPeriodicChecks()
             // FSEvents only reports changes from now on: look at what
             // arrived while Linden wasn't watching.
             catchUp(folders.filter(\.isEnabled))
@@ -125,6 +131,8 @@ public final class AutomationService: @unchecked Sendable {
             isRunning = false
             watcher?.stop()
             watcher = nil
+            periodicTimer?.cancel()
+            periodicTimer = nil
         }
     }
 
@@ -146,6 +154,22 @@ public final class AutomationService: @unchecked Sendable {
         guard !folders.isEmpty else { return }
         for folder in folders { automation.markChanged(folder.url) }
         scheduleTick()
+    }
+
+    /// Re-checks folders whose rules can match just because time passed: a file
+    /// that becomes old enough is organized even though nothing happened in
+    /// the folder. A timer that was due while the Mac slept fires once on
+    /// wake, so a long gap is checked straight away.
+    private func startPeriodicChecks() {
+        guard periodicTimer == nil else { return }
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(wallDeadline: .now() + periodicInterval, repeating: periodicInterval, leeway: .seconds(60))
+        timer.setEventHandler { [weak self] in
+            guard let self, isRunning else { return }
+            if automation.markPeriodicCheck(now: Date()) { scheduleTick() }
+        }
+        timer.resume()
+        periodicTimer = timer
     }
 
     private func changed(_ root: URL) {

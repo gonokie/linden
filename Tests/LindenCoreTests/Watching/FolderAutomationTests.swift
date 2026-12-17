@@ -53,10 +53,31 @@ struct SettleTrackerTests {
 
 @Suite("FolderAutomation: deciding when to run rules on a watched folder")
 struct FolderAutomationTests {
+    /// Rules that can match just because time passed: nothing has to change
+    /// in the folder for them to start matching.
+    let oldFiles = [Rule(name: "Old PDFs", conditions: [.modifiedBefore(daysAgo: 30)],
+                         action: .moveToSubfolder(template: "Old"))]
+
     func makeAutomation(_ fixture: ExecutionFixture, enabled: Bool = true) -> FolderAutomation {
         let automation = FolderAutomation(runner: fixture.runner, settleDelay: 2)
         automation.setFolders([WatchedFolder(url: fixture.root, rules: fixture.rules, isEnabled: enabled)])
         return automation
+    }
+
+    func makeAutomation(_ fixture: ExecutionFixture, rules: [Rule],
+                        periodicInterval: TimeInterval? = nil) -> FolderAutomation {
+        let automation = FolderAutomation(runner: fixture.runner, settleDelay: 2,
+                                          periodicInterval: periodicInterval ?? 3_600)
+        automation.setFolders([WatchedFolder(url: fixture.root, rules: rules)])
+        return automation
+    }
+
+    /// Writes a file and backdates it, so an age rule matches without waiting.
+    func writeOld(_ fixture: ExecutionFixture, _ name: String, daysAgo days: Double) throws -> URL {
+        let file = try fixture.write(name)
+        try FileManager.default.setAttributes(
+            [.modificationDate: fixedNow.addingTimeInterval(-days * 86_400)], ofItemAtPath: file.path)
+        return file
     }
 
     @Test("Nothing happens until a change is reported")
@@ -127,6 +148,41 @@ struct FolderAutomationTests {
         let automation = makeAutomation(fixture)
         automation.markChanged(fixture.root.appendingPathComponent("Docs/2026/x.pdf"))
         #expect(automation.hasPendingWork)
+    }
+
+    @Test("A file that only became old enough is organized at the next periodic check")
+    func periodicCheckActsOnAge() throws {
+        let fixture = try ExecutionFixture()
+        let file = try writeOld(fixture, "old.pdf", daysAgo: 40)
+        let automation = makeAutomation(fixture, rules: oldFiles)
+        #expect(automation.process(now: fixedNow).isEmpty)          // quiet folder: nothing to do
+
+        #expect(automation.markPeriodicCheck(now: fixedNow))
+        #expect(automation.process(now: fixedNow).isEmpty)          // first sighting: let it settle
+        let reports = automation.process(now: fixedNow.addingTimeInterval(2))
+        #expect(reports.flatMap(\.applied).count == 1)
+        #expect(!fixture.exists(file))
+    }
+
+    @Test("Folders whose rules can't match on time are not re-checked")
+    func periodicSkipsUntimedFolders() throws {
+        let fixture = try ExecutionFixture()
+        try fixture.write("notes.txt")
+        let automation = makeAutomation(fixture, rules: fixture.rules)
+        #expect(!automation.markPeriodicCheck(now: fixedNow))
+        #expect(!automation.hasPendingWork)
+    }
+
+    @Test("The periodic check waits a full interval, so a long gap like a sleep checks at once")
+    func periodicInterval() throws {
+        let fixture = try ExecutionFixture()
+        _ = try writeOld(fixture, "old.pdf", daysAgo: 40)
+        let automation = makeAutomation(fixture, rules: oldFiles)
+
+        #expect(automation.markPeriodicCheck(now: fixedNow))
+        _ = automation.process(now: fixedNow)
+        #expect(!automation.markPeriodicCheck(now: fixedNow.addingTimeInterval(60)))
+        #expect(automation.markPeriodicCheck(now: fixedNow.addingTimeInterval(8 * 3_600)))
     }
 }
 

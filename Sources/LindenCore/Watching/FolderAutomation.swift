@@ -17,6 +17,12 @@ public struct WatchedFolder: Codable, Hashable, Identifiable, Sendable {
         self.rules = rules
         self.isEnabled = isEnabled
     }
+
+    /// True when an enabled rule can start matching just because time passed,
+    /// so the folder needs a periodic check even when nothing in it changes.
+    var needsPeriodicCheck: Bool {
+        rules.contains { rule in rule.isEnabled && rule.conditions.contains(where: \.isTimeBased) }
+    }
 }
 
 /// Remembers when each file was last seen changing. A file counts as settled
@@ -52,13 +58,16 @@ struct SettleTracker: Sendable {
 final class FolderAutomation {
     private let runner: PlanRunner
     private let settleDelay: TimeInterval
+    private let periodicInterval: TimeInterval
     private var folders: [String: WatchedFolder] = [:]   // by canonical path
     private var dirty: Set<String> = []
     private var trackers: [String: SettleTracker] = [:]
+    private var lastPeriodicCheck: Date?
 
-    init(runner: PlanRunner, settleDelay: TimeInterval = 2) {
+    init(runner: PlanRunner, settleDelay: TimeInterval = 2, periodicInterval: TimeInterval = 3_600) {
         self.runner = runner
         self.settleDelay = settleDelay
+        self.periodicInterval = periodicInterval
     }
 
     var hasPendingWork: Bool { !dirty.isEmpty }
@@ -83,6 +92,22 @@ final class FolderAutomation {
                 dirty.insert(root)
             }
         }
+    }
+
+    /// Marks folders whose rules can match on time alone as changed, so the
+    /// normal settle-and-run path acts on files that just became old enough.
+    /// Returns whether anything was marked. A folder without such rules is
+    /// never woken, so a quiet folder costs nothing.
+    @discardableResult
+    func markPeriodicCheck(now: Date) -> Bool {
+        guard lastPeriodicCheck.map({ now.timeIntervalSince($0) >= periodicInterval }) ?? true else { return false }
+        lastPeriodicCheck = now
+        var marked = false
+        for (root, folder) in folders where folder.needsPeriodicCheck {
+            dirty.insert(root)
+            marked = true
+        }
+        return marked
     }
 
     /// Runs rules on settled files in changed folders. A folder stays pending
