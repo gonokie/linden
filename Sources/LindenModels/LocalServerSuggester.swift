@@ -29,7 +29,7 @@ struct LocalServerSuggester: FolderSuggester, Sendable {
         self.client = client
     }
 
-    public func chooseExisting(for file: FileSample, among folders: [FolderProfile]) async throws -> FolderChoice {
+    func chooseExisting(for file: FileSample, among folders: [FolderProfile]) async throws -> FolderChoice {
         let offered = folders.filter { $0.name != SuggestionPrompts.noneOfThese }
         let names = offered.map(\.name)
         let schema = Self.choiceSchema(names)
@@ -42,7 +42,7 @@ struct LocalServerSuggester: FolderSuggester, Sendable {
                             kind: answer.kind.flatMap(DocumentKind.init(rawValue:)))
     }
 
-    public func confirm(_ file: FileSample, belongsIn folder: FolderProfile) async throws -> Bool? {
+    func confirm(_ file: FileSample, belongsIn folder: FolderProfile) async throws -> Bool? {
         let prompt = SuggestionPrompts.confirmPrompt(for: file, folder: folder)
         let raw = try await ask(system: SuggestionPrompts.confirmInstructions, user: prompt,
                                 schemaName: "Verdict", schema: Self.verdictSchema)
@@ -50,7 +50,7 @@ struct LocalServerSuggester: FolderSuggester, Sendable {
         return answer.fit == "fitsTheFolder"
     }
 
-    public func proposeNewFolder(for file: FileSample, existingFolders: [FolderProfile]) async throws -> FolderProposal {
+    func proposeNewFolder(for file: FileSample, existingFolders: [FolderProfile]) async throws -> FolderProposal {
         let prompt = SuggestionPrompts.prompt(for: file, existingFolders: existingFolders)
         let raw = try await ask(system: SuggestionPrompts.newFolderInstructions, user: prompt,
                                 schemaName: "NewFolderAnswer", schema: Self.newFolderSchema)

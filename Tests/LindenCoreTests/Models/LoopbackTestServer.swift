@@ -10,7 +10,6 @@ import Foundation
 /// HTTP status codes, and redirect blocking without touching the internet.
 final class LoopbackTestServer: @unchecked Sendable {
     struct Request: Sendable {
-        let method: String
         let path: String
         let body: Data
     }
@@ -141,6 +140,6 @@ final class LoopbackTestServer: @unchecked Sendable {
         let parts = firstLine.split(separator: " ")
         guard parts.count >= 2 else { return nil }
         let body = Data(buffer[range.upperBound..<min(buffer.count, range.upperBound + contentLength)])
-        return Request(method: String(parts[0]), path: String(parts[1]), body: body)
+        return Request(path: String(parts[1]), body: body)
     }
 }

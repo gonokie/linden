@@ -18,7 +18,7 @@ enum LocalModelClientError: Error, Equatable, Sendable, LocalizedError {
     case badResponse(Int)
     case malformedJSON
 
-    public var errorDescription: String? {
+    var errorDescription: String? {
         switch self {
         case .invalidURL(let error):
             error.errorDescription
