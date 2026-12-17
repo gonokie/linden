@@ -17,12 +17,13 @@ import subprocess
 import sys
 from pathlib import Path
 
-SOURCES = "Sources/LindenCore/"
+SOURCES = ("Sources/LindenCore/", "Sources/LindenModels/")
 
 
 def added_lines(base: str) -> dict[str, set[int]]:
+    pathspecs = [f"{prefix}*.swift" for prefix in SOURCES]
     diff = subprocess.run(
-        ["git", "diff", "--unified=0", "--no-color", f"{base}...HEAD", "--", f"{SOURCES}*.swift"],
+        ["git", "diff", "--unified=0", "--no-color", f"{base}...HEAD", "--", *pathspecs],
         check=True, capture_output=True, text=True,
     ).stdout
     added: dict[str, set[int]] = {}
@@ -44,8 +45,12 @@ def line_hits(lcov: Path) -> dict[str, dict[int, int]]:
     for line in lcov.read_text().splitlines():
         if line.startswith("SF:"):
             source = line[3:]
-            index = source.find(SOURCES)
-            current = hits.setdefault(source[index:], {}) if index >= 0 else None
+            current = None
+            for prefix in SOURCES:
+                index = source.find(prefix)
+                if index >= 0:
+                    current = hits.setdefault(source[index:], {})
+                    break
         elif line.startswith("DA:") and current is not None:
             number, count = line[3:].split(",")[:2]
             current[int(number)] = current.get(int(number), 0) + int(count)

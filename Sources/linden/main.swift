@@ -4,6 +4,7 @@
 
 import Foundation
 import LindenCore
+import LindenModels
 
 // Command-line companion to the app.
 //   linden dry-run <folder> <rules.json>         show what the rules would do (changes nothing)
@@ -152,9 +153,11 @@ case ("watch", 3), ("watch", 4):
     dispatchMain()
 
 case ("suggest", 3):
-    guard case .available = AppleIntelligenceSuggester.availability else {
-        if case .unavailable(let reason) = AppleIntelligenceSuggester.availability { fail(reason) }
-        fail("Apple Intelligence isn't available.")
+    let savedChoice = (try? ConfigStore(url: LindenModel.dataDirectory().appendingPathComponent("config.json")).loadConfig().modelChoice)
+        ?? .appleIntelligence
+    let resolved = ModelFactory.resolve(savedChoice)
+    guard let suggester = resolved.suggester else {
+        fail(resolved.unavailableReason ?? "AI suggestions aren't available.")
     }
     let root = expand(arguments[1])
     let rules: [Rule]
@@ -170,7 +173,8 @@ case ("suggest", 3):
             // Every unmatched file, in batches; the in-memory index keeps
             // earlier answers so each file is asked about once.
             let start = Date()
-            let engine = SuggestionEngine(suggester: AppleIntelligenceSuggester(), index: try SuggestionIndex.inMemory())
+            let engine = SuggestionEngine(suggester: suggester, index: try SuggestionIndex.inMemory(),
+                                          modelID: savedChoice.cacheIdentifier)
             var result: SuggestionResult
             var asked = 0
             var reasons: [URL: String] = [:]   // the first real reason, not "failed earlier"

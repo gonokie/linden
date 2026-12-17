@@ -43,7 +43,7 @@ extension SuggestionEngine {
     /// The remembered answer, if every file in the group has the same one.
     func cachedDecision(for group: [FileInfo]) -> Decision? {
         guard let index else { return nil }
-        let answers = group.map { info in info.snapshot.flatMap { try? index.answer(for: info.url, snapshot: $0) } }
+        let answers = group.map { info in info.snapshot.flatMap { try? index.answer(for: info.url, snapshot: $0, modelID: modelID) } }
         guard let first = answers.first ?? nil, answers.allSatisfy({ $0 == first }),
               let name = try? FolderName.validate(first.folderName) else { return nil }
         return Decision(folderName: name, isNew: first.isNewFolder, confidence: first.confidence, reason: first.reason,
@@ -53,14 +53,14 @@ extension SuggestionEngine {
     func failedRecently(_ group: [FileInfo]) -> Bool {
         guard let index else { return false }
         return group.allSatisfy { info in
-            info.snapshot.map { (try? index.failedRecently(info.url, snapshot: $0)) ?? false } ?? false
+            info.snapshot.map { (try? index.failedRecently(info.url, snapshot: $0, modelID: modelID)) ?? false } ?? false
         }
     }
 
     func wasRefused(_ group: [FileInfo]) -> Bool {
         guard let index else { return false }
         return group.allSatisfy { info in
-            info.snapshot.map { (try? index.wasRefused(info.url, snapshot: $0)) ?? false } ?? false
+            info.snapshot.map { (try? index.wasRefused(info.url, snapshot: $0, modelID: modelID)) ?? false } ?? false
         }
     }
 
@@ -68,7 +68,7 @@ extension SuggestionEngine {
         guard let index else { return }
         for info in group {
             guard let snapshot = info.snapshot else { continue }
-            try? index.storeFailure(for: info.url, snapshot: snapshot)
+            try? index.storeFailure(for: info.url, snapshot: snapshot, modelID: modelID)
         }
     }
 
@@ -76,7 +76,7 @@ extension SuggestionEngine {
         guard let index else { return }
         for info in group {
             guard let snapshot = info.snapshot else { continue }
-            try? index.storeRefusal(for: info.url, snapshot: snapshot)
+            try? index.storeRefusal(for: info.url, snapshot: snapshot, modelID: modelID)
         }
     }
 
@@ -86,7 +86,7 @@ extension SuggestionEngine {
                                   confidence: decision.confidence, reason: decision.reason, kind: decision.kind)
         for info in group {
             guard let snapshot = info.snapshot else { continue }
-            try? index.store(answer, for: info.url, snapshot: snapshot)
+            try? index.store(answer, for: info.url, snapshot: snapshot, modelID: modelID)
         }
     }
 

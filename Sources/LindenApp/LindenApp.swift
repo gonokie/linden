@@ -4,6 +4,7 @@
 
 import AppKit
 import LindenCore
+import LindenModels
 import SwiftUI
 
 /// Creates the model once. If settings or history can't be opened, the
@@ -13,7 +14,7 @@ final class Bootstrap {
     let result: Result<LindenModel, any Error>
 
     init() {
-        result = Result { try LindenModel.live() }
+        result = Result { try LindenModel.live(suggesterFactory: ModelFactory.resolve) }
         if case .success(let model) = result { model.startWatching() }
     }
 
@@ -71,6 +72,12 @@ struct LindenApp: App {
         // A convenience, not the app.
         MenuBarExtra("Linden", systemImage: "tree") {
             MenuBarContent(model: bootstrap.model)
+        }
+
+        Settings {
+            if let model = bootstrap.model {
+                SettingsView(model: model)
+            }
         }
     }
 }

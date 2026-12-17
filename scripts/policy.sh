@@ -15,17 +15,21 @@ while IFS= read -r file; do
     || fail "$file has no 'SPDX-License-Identifier: GPL-3.0-or-later' header"
 done < <(git ls-files '*.swift')
 
-# On-device and private: no networking code and no network entitlement.
-if hits=$(git grep -nE 'import Network\b|URLSession|NWConnection|NSURLConnection|CFSocket|CFStream|WKWebView' -- Sources); then
-  fail "networking code in Sources (Linden works on-device only):"$'\n'"$hits"
+# On-device and private: networking is allowed only in Sources/LindenModels
+# (loopback local servers and opt-in model downloads), nowhere else.
+if hits=$(git grep -nE 'import Network\b|URLSession|NWConnection|NSURLConnection|CFSocket|CFStream|WKWebView' -- Sources ':!Sources/LindenModels'); then
+  fail "networking code outside Sources/LindenModels (Linden works on-device only):"$'\n'"$hits"
+fi
+if hits=$(git grep -nE 'WKWebView|NSURLConnection|CFSocket|CFStream' -- Sources/LindenModels); then
+  fail "disallowed networking API in Sources/LindenModels:"$'\n'"$hits"
 fi
 while IFS= read -r file; do
   grep -q "com.apple.security.network" "$file" && fail "$file grants network access"
 done < <(git ls-files '*.entitlements')
 
-# All logic lives in LindenCore, with no UI frameworks.
-if hits=$(git grep -nE '^import (SwiftUI|AppKit|UIKit)\b' -- Sources/LindenCore); then
-  fail "UI framework imported in LindenCore:"$'\n'"$hits"
+# All logic lives in LindenCore and LindenModels, with no UI frameworks.
+if hits=$(git grep -nE '^import (SwiftUI|AppKit|UIKit)\b' -- Sources/LindenCore Sources/LindenModels); then
+  fail "UI framework imported in LindenCore or LindenModels:"$'\n'"$hits"
 fi
 
 # Everything is free: no purchases, licence keys, or Pro gating.

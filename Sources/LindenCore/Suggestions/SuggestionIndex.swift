@@ -38,7 +38,7 @@ public final class SuggestionIndex: @unchecked Sendable {
     static let maxAge: TimeInterval = 7 * 86_400
     /// A file the model failed on is tried again after this, or when it changes.
     static let failureRetry: TimeInterval = 3_600
-    private static let currentSchemaVersion = 3
+    private static let currentSchemaVersion = 4
     private let lock = NSLock()
     private let database: SQLiteDatabase
 
@@ -60,6 +60,7 @@ public final class SuggestionIndex: @unchecked Sendable {
 
     /// Version 1: answers. Version 2: the kind of each answered file.
     /// Version 3: whether the model refused the file.
+    /// Version 4: the model identifier that produced each answer.
     private func migrate() throws {
         guard case .integer(let version) = try database.query("PRAGMA user_version").first?.first,
               version < Self.currentSchemaVersion else { return }
@@ -67,6 +68,9 @@ public final class SuggestionIndex: @unchecked Sendable {
             if version < 1 { try createAnswers() }
             if version < 2 { try database.execute("ALTER TABLE answers ADD COLUMN kind TEXT") }
             if version < 3 { try database.execute("ALTER TABLE answers ADD COLUMN refused INTEGER NOT NULL DEFAULT 0") }
+            if version < 4 {
+                try database.execute("ALTER TABLE answers ADD COLUMN model_id TEXT NOT NULL DEFAULT 'apple-intelligence'")
+            }
             try database.execute("PRAGMA user_version = \(Self.currentSchemaVersion)")   // an Int, not user input
         }
     }
@@ -106,13 +110,16 @@ public final class SuggestionIndex: @unchecked Sendable {
 
     private static let matchesSnapshot = "device = ? AND inode = ? AND size = ? AND modified_ns = ?"
 
-    public func answer(for url: URL, snapshot: FileSnapshot, now: Date = Date()) throws -> CachedAnswer? {
+    public func answer(for url: URL, snapshot: FileSnapshot,
+                       modelID: String = ModelChoice.appleIntelligence.cacheIdentifier,
+                       now: Date = Date()) throws -> CachedAnswer? {
         let rows = try lock.withLock {
             try database.query("""
                 SELECT folder, is_new, confidence, reason, kind FROM answers
-                WHERE path = ? AND \(Self.matchesSnapshot) AND dismissed = 0 AND folder IS NOT NULL AND stored >= ?
+                WHERE path = ? AND \(Self.matchesSnapshot) AND dismissed = 0 AND model_id = ?
+                      AND folder IS NOT NULL AND stored >= ?
                 """, [.text(url.path)] + snapshotValues(snapshot)
-                    + [.real(now.addingTimeInterval(-Self.maxAge).timeIntervalSinceReferenceDate)])
+                    + [.text(modelID), .real(now.addingTimeInterval(-Self.maxAge).timeIntervalSinceReferenceDate)])
         }
         guard let row = rows.first, case .text(let folder) = row[0], case .integer(let isNew) = row[1],
               case .text(let rawConfidence) = row[2], let confidence = SuggestionConfidence(rawValue: rawConfidence),
@@ -122,60 +129,70 @@ public final class SuggestionIndex: @unchecked Sendable {
         return CachedAnswer(folderName: folder, isNewFolder: isNew != 0, confidence: confidence, reason: reason, kind: kind)
     }
 
-    public func store(_ answer: CachedAnswer, for url: URL, snapshot: FileSnapshot, now: Date = Date()) throws {
+    public func store(_ answer: CachedAnswer, for url: URL, snapshot: FileSnapshot,
+                      modelID: String = ModelChoice.appleIntelligence.cacheIdentifier,
+                      now: Date = Date()) throws {
         try lock.withLock {
             try database.execute("""
                 INSERT OR REPLACE INTO answers (path, parent, device, inode, size, modified_ns,
-                                                folder, is_new, confidence, reason, stored, dismissed, kind)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+                                                folder, is_new, confidence, reason, stored, dismissed, kind, model_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
                 """, [.text(url.path), .text(Self.folderKey(url.deletingLastPathComponent()))] + snapshotValues(snapshot) + [
                     .text(answer.folderName), .integer(answer.isNewFolder ? 1 : 0), .text(answer.confidence.rawValue),
                     .text(String(answer.reason.prefix(300))), .real(now.timeIntervalSinceReferenceDate),
-                    answer.kind.map { .text($0.rawValue) } ?? .null,
+                    answer.kind.map { .text($0.rawValue) } ?? .null, .text(modelID),
                 ])
         }
     }
 
     /// Remembers that the model gave no usable answer for the file, so runs
     /// move on instead of asking about it again and again.
-    public func storeFailure(for url: URL, snapshot: FileSnapshot, now: Date = Date()) throws {
+    public func storeFailure(for url: URL, snapshot: FileSnapshot,
+                             modelID: String = ModelChoice.appleIntelligence.cacheIdentifier,
+                             now: Date = Date()) throws {
         try lock.withLock {
             try database.execute("""
-                INSERT OR REPLACE INTO answers (path, parent, device, inode, size, modified_ns, stored, dismissed)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 0)
+                INSERT OR REPLACE INTO answers (path, parent, device, inode, size, modified_ns, stored, dismissed, model_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)
                 """, [.text(url.path), .text(Self.folderKey(url.deletingLastPathComponent()))] + snapshotValues(snapshot)
-                    + [.real(now.timeIntervalSinceReferenceDate)])
+                    + [.real(now.timeIntervalSinceReferenceDate), .text(modelID)])
         }
     }
 
-    public func failedRecently(_ url: URL, snapshot: FileSnapshot, now: Date = Date()) throws -> Bool {
+    public func failedRecently(_ url: URL, snapshot: FileSnapshot,
+                               modelID: String = ModelChoice.appleIntelligence.cacheIdentifier,
+                               now: Date = Date()) throws -> Bool {
         try lock.withLock {
             try !database.query("""
                 SELECT 1 FROM answers
-                WHERE path = ? AND \(Self.matchesSnapshot) AND dismissed = 0 AND refused = 0 AND folder IS NULL AND stored >= ?
+                WHERE path = ? AND \(Self.matchesSnapshot) AND dismissed = 0 AND refused = 0 AND model_id = ?
+                      AND folder IS NULL AND stored >= ?
                 """, [.text(url.path)] + snapshotValues(snapshot)
-                    + [.real(now.addingTimeInterval(-Self.failureRetry).timeIntervalSinceReferenceDate)]).isEmpty
+                    + [.text(modelID), .real(now.addingTimeInterval(-Self.failureRetry).timeIntervalSinceReferenceDate)]).isEmpty
         }
     }
 
     /// Remembers that the model refused this file, so Linden won't ask again
     /// until the file changes.
-    public func storeRefusal(for url: URL, snapshot: FileSnapshot, now: Date = Date()) throws {
+    public func storeRefusal(for url: URL, snapshot: FileSnapshot,
+                             modelID: String = ModelChoice.appleIntelligence.cacheIdentifier,
+                             now: Date = Date()) throws {
         try lock.withLock {
             try database.execute("""
-                INSERT OR REPLACE INTO answers (path, parent, device, inode, size, modified_ns, stored, dismissed, refused)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 0, 1)
+                INSERT OR REPLACE INTO answers (path, parent, device, inode, size, modified_ns, stored, dismissed, refused, model_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 0, 1, ?)
                 """, [.text(url.path), .text(Self.folderKey(url.deletingLastPathComponent()))] + snapshotValues(snapshot)
-                    + [.real(now.timeIntervalSinceReferenceDate)])
+                    + [.real(now.timeIntervalSinceReferenceDate), .text(modelID)])
         }
     }
 
-    public func wasRefused(_ url: URL, snapshot: FileSnapshot) throws -> Bool {
+    public func wasRefused(_ url: URL, snapshot: FileSnapshot,
+                           modelID: String = ModelChoice.appleIntelligence.cacheIdentifier) throws -> Bool {
         try lock.withLock {
             try !database.query("""
                 SELECT 1 FROM answers
-                WHERE path = ? AND \(Self.matchesSnapshot) AND dismissed = 0 AND refused = 1
-                """, [.text(url.path)] + snapshotValues(snapshot)).isEmpty
+                WHERE path = ? AND \(Self.matchesSnapshot) AND dismissed = 0 AND refused = 1 AND model_id = ?
+                """, [.text(url.path)] + snapshotValues(snapshot) + [.text(modelID)]).isEmpty
         }
     }
 
@@ -199,11 +216,13 @@ public final class SuggestionIndex: @unchecked Sendable {
 
     /// New folders already suggested for files directly in `folder`, with
     /// those files' names, so later files can be offered the same folder.
-    public func newFolders(in folder: URL) throws -> [FolderProfile] {
+    public func newFolders(in folder: URL,
+                           modelID: String = ModelChoice.appleIntelligence.cacheIdentifier) throws -> [FolderProfile] {
         let rows = try lock.withLock {
             try database.query("""
-                SELECT folder, path FROM answers WHERE parent = ? AND is_new = 1 AND dismissed = 0 ORDER BY folder, path
-                """, [.text(Self.folderKey(folder))])
+                SELECT folder, path FROM answers
+                WHERE parent = ? AND is_new = 1 AND dismissed = 0 AND model_id = ? ORDER BY folder, path
+                """, [.text(Self.folderKey(folder)), .text(modelID)])
         }
         var order: [String] = []
         var names: [String: [String]] = [:]
@@ -218,13 +237,14 @@ public final class SuggestionIndex: @unchecked Sendable {
     /// For each kind of file answered in `folder`, the folder most of them
     /// were suggested for, so a later run (or a later batch) keeps them
     /// together instead of starting a new folder.
-    public func kindFolders(in folder: URL) throws -> [DocumentKind: String] {
+    public func kindFolders(in folder: URL,
+                            modelID: String = ModelChoice.appleIntelligence.cacheIdentifier) throws -> [DocumentKind: String] {
         let rows = try lock.withLock {
             try database.query("""
                 SELECT kind, folder FROM answers
-                WHERE parent = ? AND kind IS NOT NULL AND folder IS NOT NULL AND dismissed = 0
+                WHERE parent = ? AND kind IS NOT NULL AND folder IS NOT NULL AND dismissed = 0 AND model_id = ?
                 GROUP BY kind, folder ORDER BY COUNT(*) DESC, MIN(stored)
-                """, [.text(Self.folderKey(folder))])
+                """, [.text(Self.folderKey(folder)), .text(modelID)])
         }
         var result: [DocumentKind: String] = [:]
         for row in rows {

@@ -170,13 +170,18 @@ public struct SuggestionEngine: Sendable {
     public let index: SuggestionIndex?
     /// What files say, in memory, so folders aren't re-read every run.
     public let contentCache: ContentCache
+    /// Identifies the active model in `SuggestionIndex` so switching models
+    /// never mixes cached answers.
+    let modelID: String
 
     public init(suggester: any FolderSuggester, limit: Int = 25, index: SuggestionIndex? = nil,
-                contentCache: ContentCache = ContentCache()) {
+                contentCache: ContentCache = ContentCache(),
+                modelID: String = ModelChoice.appleIntelligence.cacheIdentifier) {
         self.suggester = suggester
         self.limit = limit
         self.index = index
         self.contentCache = contentCache
+        self.modelID = modelID
     }
 
     /// Newest files first. `progress` gets the results so far before the
@@ -185,11 +190,7 @@ public struct SuggestionEngine: Sendable {
                         progress: (@Sendable (SuggestionResult) async -> Void)? = nil) async throws -> SuggestionResult {
         let resolvedRoot = root.standardizedFileURL.resolvingSymlinksInPath()
         let unmatched = try Self.unmatchedFiles(root: resolvedRoot, rules: rules, now: now)
-        let onDisk = await withContentHints(try Self.existingFolders(in: resolvedRoot), root: resolvedRoot)
-        let remembered = ((try? index?.newFolders(in: resolvedRoot)) ?? []).filter { new in !onDisk.contains { $0.name == new.name } }
-        // Where earlier runs put each personal kind, so batches and later runs agree.
-        let kindFolders = ((try? index?.kindFolders(in: resolvedRoot)) ?? [:]).filter { $0.key.keepsTogether }
-        var folders = RunFolders(profiles: onDisk + remembered, proposedNew: Set(remembered.map(\.name)), kindFolders: kindFolders)
+        var folders = try await loadFolders(in: resolvedRoot)
 
         var result = SuggestionResult()
         var claimed = Set<String>()
@@ -253,6 +254,15 @@ public struct SuggestionEngine: Sendable {
             rememberFailure(for: members)
         }
         return true
+    }
+
+    private func loadFolders(in root: URL) async throws -> RunFolders {
+        let onDisk = await withContentHints(try Self.existingFolders(in: root), root: root)
+        let remembered = ((try? index?.newFolders(in: root, modelID: modelID)) ?? [])
+            .filter { new in !onDisk.contains { $0.name == new.name } }
+        let kindFolders = ((try? index?.kindFolders(in: root, modelID: modelID)) ?? [:])
+            .filter { $0.key.keepsTogether }
+        return RunFolders(profiles: onDisk + remembered, proposedNew: Set(remembered.map(\.name)), kindFolders: kindFolders)
     }
 
     private func sample(for group: [FileInfo]) async -> FileSample {

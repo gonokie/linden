@@ -9,13 +9,15 @@ let package = Package(
     platforms: [.macOS(.v26)],
     products: [
         .library(name: "LindenCore", targets: ["LindenCore"]),
+        .library(name: "LindenModels", targets: ["LindenModels"]),
         .executable(name: "LindenApp", targets: ["LindenApp"]),
         .executable(name: "linden", targets: ["linden"]),
     ],
     targets: [
         .target(name: "LindenCore"),
-        .executableTarget(name: "LindenApp", dependencies: ["LindenCore"]),
-        .executableTarget(name: "linden", dependencies: ["LindenCore"]),
-        .testTarget(name: "LindenCoreTests", dependencies: ["LindenCore"]),
+        .target(name: "LindenModels", dependencies: ["LindenCore"]),
+        .executableTarget(name: "LindenApp", dependencies: ["LindenCore", "LindenModels"]),
+        .executableTarget(name: "linden", dependencies: ["LindenCore", "LindenModels"]),
+        .testTarget(name: "LindenCoreTests", dependencies: ["LindenCore", "LindenModels"]),
     ]
 )
