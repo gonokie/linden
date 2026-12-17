@@ -13,25 +13,29 @@ struct ConfigStoreTests {
         rules: [Rule(name: "PDFs", conditions: [.extensionIs(anyOf: ["pdf"])], action: .moveToSubfolder(template: "Docs/{year}")),
                 Rule(name: "Junk", isEnabled: false, match: .any, conditions: [.kindIs(kind: .diskImage)], action: .trash)])
 
-    @Test("No file yet means no folders")
+    @Test("No file yet means no folders and default Apple Intelligence choice")
     func emptyWhenMissing() throws {
         let tmp = try TempDir()
-        #expect(try ConfigStore(url: tmp.url.appendingPathComponent("config.json")).load() == [])
+        let config = try ConfigStore(url: tmp.url.appendingPathComponent("config.json")).loadConfig()
+        #expect(config.folders == [])
+        #expect(config.modelChoice == .appleIntelligence)
     }
 
-    @Test("Folders and rules round-trip exactly")
+    @Test("Folders, rules, and model choice round-trip exactly")
     func roundTrip() throws {
         let tmp = try TempDir()
         let store = ConfigStore(url: tmp.url.appendingPathComponent("Linden/config.json"))
-        try store.save([folder])
-        #expect(try store.load() == [folder])
+        let local = ModelChoice.localModel(LocalModelConfig(serverKind: .ollama, baseURL: "http://127.0.0.1:11434", modelName: "llama3.2"))
+        let saved = AppConfig(folders: [folder], modelChoice: local)
+        try store.save(saved)
+        #expect(try store.loadConfig() == saved)
     }
 
     @Test("The file is private to its owner and has a version number")
     func permissionsAndVersion() throws {
         let tmp = try TempDir()
         let url = tmp.url.appendingPathComponent("config.json")
-        try ConfigStore(url: url).save([folder])
+        try ConfigStore(url: url).save(AppConfig(folders: [folder]))
         let permissions = try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int
         #expect(permissions == 0o600)
         let json = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
@@ -43,7 +47,7 @@ struct ConfigStoreTests {
         let tmp = try TempDir()
         let url = tmp.url.appendingPathComponent("config.json")
         try Data("{ not json".utf8).write(to: url)
-        #expect(throws: (any Error).self) { try ConfigStore(url: url).load() }
+        #expect(throws: (any Error).self) { try ConfigStore(url: url).loadConfig() }
         #expect(try String(contentsOf: url, encoding: .utf8) == "{ not json")
     }
 
@@ -52,6 +56,6 @@ struct ConfigStoreTests {
         let tmp = try TempDir()
         let url = tmp.url.appendingPathComponent("config.json")
         try Data(#"{"version": 999, "folders": []}"#.utf8).write(to: url)
-        #expect(throws: ConfigStoreError.newerVersion(999)) { try ConfigStore(url: url).load() }
+        #expect(throws: ConfigStoreError.newerVersion(999)) { try ConfigStore(url: url).loadConfig() }
     }
 }

@@ -22,7 +22,7 @@ struct LindenModelTests {
                     service: AutomationService(runner: fixture.runner))
     }
 
-    func reloadedFolders() throws -> [WatchedFolder] { try ConfigStore(url: configURL).load() }
+    func reloadedFolders() throws -> [WatchedFolder] { try ConfigStore(url: configURL).loadConfig().folders }
 
     @Test("Adding a folder saves it; adding it twice or adding a file is refused")
     func addFolder() throws {
@@ -37,7 +37,7 @@ struct LindenModelTests {
 
     @Test("Saved folders are loaded on start")
     func loadsSaved() throws {
-        try ConfigStore(url: configURL).save([WatchedFolder(url: fixture.root, rules: fixture.rules)])
+        try ConfigStore(url: configURL).save(AppConfig(folders: [WatchedFolder(url: fixture.root, rules: fixture.rules)]))
         #expect(makeModel().folders.first?.rules == fixture.rules)
     }
 

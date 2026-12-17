@@ -12,7 +12,13 @@ struct SuggestionsView: View {
     var body: some View {
         Group {
             if let reason = model.suggestionsUnavailableReason {
-                ContentUnavailableView("Suggestions aren't available", systemImage: "sparkles", description: Text(reason))
+                ContentUnavailableView {
+                    Label("Suggestions aren't available", systemImage: "sparkles")
+                } description: {
+                    Text(reason)
+                } actions: {
+                    SettingsLink { Text("Model Settings…") }
+                }
             } else if model.folders.isEmpty {
                 ContentUnavailableView("Add a folder first", systemImage: "folder.badge.plus",
                                        description: Text("Suggestions are made for files your rules don't cover."))
@@ -32,12 +38,13 @@ struct SuggestionsView: View {
                 }
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Apple Intelligence looks at files no rule matches and suggests where they belong. "
+                        Text("\(model.modelChoice.displayName) looks at files no rule matches and suggests where they belong. "
                              + "It runs on this Mac, and nothing moves until you approve it.")
                         Text("While Linden is watching, suggestions are prepared in the background as files arrive.")
                     }
                     .font(.caption).foregroundStyle(.secondary)
                     Spacer()
+                    SettingsLink { Text("Model…") }
                     if let folderID, let status = model.suggestionStatus(for: folderID) {
                         ProgressView().controlSize(.small)
                         Text(status).font(.caption).foregroundStyle(.secondary).monospacedDigit()
