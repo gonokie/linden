@@ -128,6 +128,25 @@ struct RuleDraftTests {
         #expect(draft.problems == ["Condition 1 needs a number of 0 or more."])
     }
 
+    @Test("Very large size or day numbers are rejected instead of overflowing")
+    func oversizedNumbersRejected() {
+        var sizeDraft = RuleDraft()
+        sizeDraft.name = "Huge"
+        sizeDraft.conditions[0].field = .sizeAtLeast
+        sizeDraft.conditions[0].number = 1e13
+        sizeDraft.actionKind = .trash
+        #expect(!sizeDraft.problems.isEmpty)
+        #expect(throws: RuleDraftError.self) { try sizeDraft.makeRule() }
+
+        var dateDraft = RuleDraft()
+        dateDraft.name = "Ancient"
+        dateDraft.conditions[0].field = .modifiedBefore
+        dateDraft.conditions[0].number = 1e20
+        dateDraft.actionKind = .trash
+        #expect(!dateDraft.problems.isEmpty)
+        #expect(throws: RuleDraftError.self) { try dateDraft.makeRule() }
+    }
+
     @Test("Editing keeps the rule's identity")
     func keepsID() throws {
         let rule = Rule(name: "x", conditions: [.extensionIs(anyOf: ["zip"])], action: .trash)

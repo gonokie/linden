@@ -118,6 +118,26 @@ struct PlannerTests {
             }
         }
     }
+
+    @Test("Long filenames stay within the 255-byte APFS limit when numbered")
+    func freeNameCapsLength() throws {
+        let longName = String(repeating: "a", count: 250) + ".pdf"
+        let existing: Set<String> = ["/w/Documents/\(longName)"]
+        let target = try #require(Planner.freeName(longName, in: URL(fileURLWithPath: "/w/Documents"),
+                                                   claimed: existing, itemExists: { _ in false }))
+        #expect(target.lastPathComponent.utf8.count <= 255)
+        #expect(target.lastPathComponent.hasSuffix(" 2.pdf"))
+        #expect(target.lastPathComponent != longName)
+    }
+
+    @Test("Dangling symbolic links count as occupied when picking a free name")
+    func freeNameDetectsDanglingSymlink() throws {
+        let tmp = try TempDir()
+        let link = tmp.url.appendingPathComponent("a.pdf")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: tmp.url.appendingPathComponent("missing.pdf"))
+        let target = try #require(Planner.freeName("a.pdf", in: tmp.url, claimed: [], itemExists: Planner.entryExists))
+        #expect(target.lastPathComponent == "a 2.pdf")
+    }
 }
 
 @Suite("DryRun: scanning a real folder")
@@ -186,5 +206,54 @@ struct DryRunTests {
     func missingRoot() {
         let missing = URL(fileURLWithPath: "/nonexistent-\(UUID().uuidString)")
         #expect(throws: PathConfinementError.rootUnavailable) { try DryRun.plan(root: missing, rules: []) }
+    }
+
+    @Test("Move-to-folder targeting the watched folder through a symlink is treated as already in place")
+    func moveToSymlinkedSameFolderAlreadyInPlace() throws {
+        let tmp = try TempDir()
+        let real = tmp.url.appendingPathComponent("Real", isDirectory: true)
+        let alias = tmp.url.appendingPathComponent("Alias")
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: false)
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: real)
+        try Data("x".utf8).write(to: real.appendingPathComponent("a.pdf"))
+
+        let rule = Rule(name: "Self", conditions: [.extensionIs(anyOf: ["pdf"])],
+                        action: .moveToFolder(path: alias.path, subfolderTemplate: nil))
+        let plan = try DryRun.plan(root: real, rules: [rule], now: fixedNow, calendar: utcCalendar)
+        #expect(plan.steps.isEmpty)
+        #expect(plan.skipped.map(\.reason) == [.alreadyInPlace])
+    }
+
+    @Test("Dry Run rejects move destinations that are packages, symlinks, or missing folders")
+    func rejectsUnsafeDiskDestinations() throws {
+        let tmp = try TempDir()
+        let inbox = tmp.url.appendingPathComponent("Inbox", isDirectory: true)
+        let bundle = tmp.url.appendingPathComponent("Tool.app", isDirectory: true)
+        let outside = tmp.url.appendingPathComponent("Outside", isDirectory: true)
+        try FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: false)
+        try FileManager.default.createDirectory(at: bundle.appendingPathComponent("Contents"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: false)
+        try FileManager.default.createSymbolicLink(at: inbox.appendingPathComponent("Linked"), withDestinationURL: outside)
+        try Data("x".utf8).write(to: inbox.appendingPathComponent("a.pdf"))
+        try Data("x".utf8).write(to: inbox.appendingPathComponent("b.txt"))
+        try Data("x".utf8).write(to: inbox.appendingPathComponent("c.zip"))
+
+        let rules = [
+            Rule(name: "Into bundle", conditions: [.extensionIs(anyOf: ["pdf"])],
+                 action: .moveToFolder(path: bundle.path, subfolderTemplate: nil)),
+            Rule(name: "Into symlink", conditions: [.extensionIs(anyOf: ["txt"])],
+                 action: .moveToSubfolder(template: "Linked")),
+            Rule(name: "Missing base", conditions: [.extensionIs(anyOf: ["zip"])],
+                 action: .moveToFolder(path: tmp.url.appendingPathComponent("NoSuchDir").path, subfolderTemplate: nil)),
+        ]
+        let plan = try DryRun.plan(root: inbox, rules: rules, now: fixedNow, calendar: utcCalendar)
+        #expect(plan.steps.isEmpty)
+        let byName = Dictionary(uniqueKeysWithValues: plan.skipped.map { ($0.url.lastPathComponent, $0.reason) })
+        for name in ["a.pdf", "b.txt", "c.zip"] {
+            guard case .invalidDestination = byName[name] else {
+                Issue.record("expected invalidDestination for \(name), got \(String(describing: byName[name]))")
+                continue
+            }
+        }
     }
 }

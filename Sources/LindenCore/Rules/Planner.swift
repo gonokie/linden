@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Linden contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import Darwin
 import Foundation
 
 public enum Operation: Hashable, Sendable {
@@ -64,15 +65,66 @@ struct Planner: Sendable {
     var now: Date
     var calendar: Calendar
     var itemExists: @Sendable (URL) -> Bool
+    var destinationProblem: @Sendable (URL, URL) -> String?
 
     /// Gives up numbering clashes after this many tries.
     static let maxConflictSuffix = 999
+    /// POSIX / APFS single-component filename limit in UTF-8 bytes.
+    static let maxNameBytes = 255
 
     init(now: Date = Date(), calendar: Calendar = .current,
-         itemExists: @escaping @Sendable (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) }) {
+         itemExists: @escaping @Sendable (URL) -> Bool = Self.entryExists,
+         destinationProblem: @escaping @Sendable (URL, URL) -> String? = { _, _ in nil }) {
         self.now = now
         self.calendar = calendar
         self.itemExists = itemExists
+        self.destinationProblem = destinationProblem
+    }
+
+    /// True when anything exists at `url`, including a dangling symbolic link.
+    static func entryExists(_ url: URL) -> Bool {
+        var info = stat()
+        return lstat(url.path, &info) == 0
+    }
+
+    /// True when two URLs refer to the same directory, accounting for symbolic
+    /// links and case-insensitive volumes when both exist on disk.
+    static func sameFolder(_ first: URL, _ second: URL) -> Bool {
+        if first.path == second.path { return true }
+        var firstStat = stat()
+        var secondStat = stat()
+        guard stat(first.path, &firstStat) == 0, stat(second.path, &secondStat) == 0 else { return false }
+        return firstStat.st_dev == secondStat.st_dev && firstStat.st_ino == secondStat.st_ino
+    }
+
+    /// Checks existing segments of `folder` inside `base` on disk so Preview
+    /// rejects missing folders, packages, and links just like `PlanRunner`.
+    static func diskDestinationProblem(_ folder: URL, inside base: URL) -> String? {
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: base.path, isDirectory: &isDirectory), isDirectory.boolValue else {
+            return "\(base.path) does not exist"
+        }
+        guard !PathConfinement.isPackage(base) else {
+            return "\"\(base.lastPathComponent)\" is not a real folder"
+        }
+        let baseParts = base.standardizedFileURL.pathComponents
+        let parts = folder.standardizedFileURL.pathComponents
+        guard parts.count >= baseParts.count, Array(parts.prefix(baseParts.count)) == baseParts else {
+            return "outside its folder"
+        }
+        var current = base.standardizedFileURL
+        for name in parts.dropFirst(baseParts.count) {
+            current.appendPathComponent(name, isDirectory: true)
+            var info = stat()
+            if lstat(current.path, &info) == 0 {
+                guard info.st_mode & S_IFMT == S_IFDIR, !PathConfinement.isPackage(current) else {
+                    return "\"\(name)\" is not a real folder"
+                }
+            } else {
+                break
+            }
+        }
+        return nil
     }
 
     func plan(root: URL, files: [FileInfo], rules: [Rule]) -> Plan {
@@ -141,8 +193,11 @@ struct Planner: Sendable {
             }
         }
 
-        if file.url.deletingLastPathComponent().standardizedFileURL.path == folder.path {
+        if Self.sameFolder(file.url.deletingLastPathComponent().standardizedFileURL, folder) {
             return .failure(.alreadyInPlace)
+        }
+        if let problem = destinationProblem(folder, base) {
+            return .failure(.invalidDestination(problem))
         }
         guard let target = freeName(for: file, in: folder, claimed: claimed) else {
             return .failure(.invalidDestination("too many files named \(file.name)"))
@@ -164,11 +219,22 @@ struct Planner: Sendable {
         let ext = (fileName as NSString).pathExtension
         let base = (fileName as NSString).deletingPathExtension
         for number in 1...maxConflictSuffix {
-            let name = number == 1 ? fileName : ext.isEmpty ? "\(base) \(number)" : "\(base) \(number).\(ext)"
+            guard let name = numberedName(fileName: fileName, base: base, ext: ext, number: number) else { return nil }
             let candidate = folder.appendingPathComponent(name, isDirectory: false)
             if !claimed.contains(candidate.path) && !itemExists(candidate) { return candidate }
         }
         return nil
+    }
+
+    private static func numberedName(fileName: String, base: String, ext: String, number: Int) -> String? {
+        if number == 1 { return fileName }
+        let suffix = ext.isEmpty ? " \(number)" : " \(number).\(ext)"
+        let budget = maxNameBytes - suffix.utf8.count
+        guard budget > 0 else { return nil }
+        var stem = base
+        while stem.utf8.count > budget, !stem.isEmpty { stem.removeLast() }
+        guard !stem.isEmpty else { return nil }
+        return stem + suffix
     }
 }
 
@@ -200,7 +266,8 @@ public enum DryRun {
                 unreadable.append(Skip(url: entry, reason: .unreadable(error.localizedDescription)))
             }
         }
-        var plan = Planner(now: now, calendar: calendar).plan(root: resolvedRoot, files: files, rules: rules)
+        var plan = Planner(now: now, calendar: calendar, destinationProblem: Planner.diskDestinationProblem)
+            .plan(root: resolvedRoot, files: files, rules: rules)
         plan.skipped += unreadable
         return plan
     }

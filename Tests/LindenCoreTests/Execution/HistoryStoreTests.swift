@@ -106,6 +106,8 @@ struct HistoryStoreTests {
 
         #expect(try store.entries(limit: 10).map(\.id) == [entry.id])
         #expect(try store.entry(id: entry.id) == entry)
+        #expect(try store.entry(reference: String(entry.id.uuidString.prefix(8))) == .found(entry))
+        #expect(try store.entries(runID: entry.runID) == [entry])
     }
 
     @Test("A history file from a newer Linden is refused, not read as is")
@@ -188,6 +190,18 @@ struct HistoryReferenceTests {
     func garbageEntryReference() throws {
         let planted = try plant()
         #expect(try planted.store.entry(reference: "not-a-uuid") == .notFound)
+    }
+
+    @Test("SQLite LIKE wildcards in entry or run references do not match arbitrary rows")
+    func rejectsLikeWildcards() throws {
+        let store = try HistoryStore.inMemory()
+        let only = controlledEntry(id: try #require(UUID(uuidString: "11111111-1111-1111-1111-111111111111")),
+                                   runID: try #require(UUID(uuidString: "22222222-2222-2222-2222-222222222222")))
+        try store.record(only)
+        for wildcard in ["%%%%", "____", "1111%", "1111_", "2222%"] {
+            #expect(try store.entry(reference: wildcard) == .notFound)
+            #expect(try store.entries(runReference: wildcard) == .notFound)
+        }
     }
 
     @Test("entries(runID:) returns every entry of that run, newest first")

@@ -152,6 +152,9 @@ public final class PlanRunner {
         guard FileManager.default.fileExists(atPath: base.path, isDirectory: &isDirectory), isDirectory.boolValue else {
             throw .unsafeDestination("\(base.path) does not exist")
         }
+        guard !PathConfinement.isPackage(base) else {
+            throw .unsafeDestination("\"\(base.lastPathComponent)\" is not a real folder")
+        }
 
         var current = base
         var created: [URL] = []
@@ -184,20 +187,30 @@ public final class PlanRunner {
         case EEXIST:
             throw .destinationExists
         case EXDEV:
-            let flags = copyfile_flags_t(COPYFILE_ALL | COPYFILE_EXCL | COPYFILE_NOFOLLOW)
-            guard copyfile(source.path, destination.path, nil, flags) == 0 else {
-                throw errno == EEXIST ? .destinationExists : .io(String(cString: strerror(errno)))
-            }
-            guard let copied = FileSnapshot.take(destination), let original = FileSnapshot.take(source),
-                  copied.size == original.size else {
-                unlink(destination.path)
-                throw .io("copy to the other volume was incomplete")
-            }
-            guard unlink(source.path) == 0 else {
-                throw .io("copied, but could not remove the original: \(String(cString: strerror(errno)))")
-            }
+            try copyAndRemove(from: source, to: destination)
         default:
             throw .io(String(cString: strerror(code)))
+        }
+    }
+
+    /// Cross-volume fallback: exclusive copy, verify size, then remove the
+    /// original (cleaning up the copy if removal fails so no untracked
+    /// duplicate is left behind).
+    static func copyAndRemove(from source: URL, to destination: URL,
+                              removeSource: (URL) -> Int32 = { unlink($0.path) == 0 ? 0 : errno }) throws(ExecutionFailureReason) {
+        let flags = copyfile_flags_t(COPYFILE_ALL | COPYFILE_EXCL | COPYFILE_NOFOLLOW)
+        guard copyfile(source.path, destination.path, nil, flags) == 0 else {
+            throw errno == EEXIST ? .destinationExists : .io(String(cString: strerror(errno)))
+        }
+        guard let copied = FileSnapshot.take(destination), let original = FileSnapshot.take(source),
+              copied.size == original.size else {
+            unlink(destination.path)
+            throw .io("copy to the other volume was incomplete")
+        }
+        let removeError = removeSource(source)
+        guard removeError == 0 else {
+            unlink(destination.path)
+            throw .io("could not remove the original: \(String(cString: strerror(removeError)))")
         }
     }
 

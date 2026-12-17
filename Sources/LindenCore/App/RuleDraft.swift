@@ -99,28 +99,29 @@ public struct ConditionDraft: Identifiable, Equatable, Sendable {
             .filter { !$0.isEmpty }
     }
 
+    private static let maxMegabytes: Double = 1_000_000_000
+    private static let maxDays: Double = 365_000
+
     /// Nil when the row isn't filled in properly; `problem` says why.
     var condition: Condition? {
         guard problem(number: 1) == nil else { return nil }
-        let bytes = Int64((number * Self.bytesPerMB).rounded())
-        let days = Int(number.rounded())
         switch field {
         case .nameContains: return .nameContains(text: text)
         case .nameStartsWith: return .nameStartsWith(text: text)
         case .nameEndsWith: return .nameEndsWith(text: text)
         case .extensionIs: return .extensionIs(anyOf: extensions)
         case .kindIs: return .kindIs(kind: kind)
-        case .sizeAtLeast: return .sizeAtLeast(bytes: bytes)
-        case .sizeAtMost: return .sizeAtMost(bytes: bytes)
-        case .modifiedBefore: return .modifiedBefore(daysAgo: days)
-        case .modifiedWithin: return .modifiedWithin(days: days)
+        case .sizeAtLeast: return .sizeAtLeast(bytes: Int64((number * Self.bytesPerMB).rounded()))
+        case .sizeAtMost: return .sizeAtMost(bytes: Int64((number * Self.bytesPerMB).rounded()))
+        case .modifiedBefore: return .modifiedBefore(daysAgo: Int(number.rounded()))
+        case .modifiedWithin: return .modifiedWithin(days: Int(number.rounded()))
         case .downloadedFrom: return .downloadedFrom(site: DownloadSource.site(forTyped: text) ?? text)
-        case .addedBefore: return .addedBefore(daysAgo: days)
-        case .addedWithin: return .addedWithin(days: days)
-        case .createdBefore: return .createdBefore(daysAgo: days)
-        case .createdWithin: return .createdWithin(days: days)
-        case .openedBefore: return .openedBefore(daysAgo: days)
-        case .openedWithin: return .openedWithin(days: days)
+        case .addedBefore: return .addedBefore(daysAgo: Int(number.rounded()))
+        case .addedWithin: return .addedWithin(days: Int(number.rounded()))
+        case .createdBefore: return .createdBefore(daysAgo: Int(number.rounded()))
+        case .createdWithin: return .createdWithin(days: Int(number.rounded()))
+        case .openedBefore: return .openedBefore(daysAgo: Int(number.rounded()))
+        case .openedWithin: return .openedWithin(days: Int(number.rounded()))
         }
     }
 
@@ -133,7 +134,9 @@ public struct ConditionDraft: Identifiable, Equatable, Sendable {
         case .text:
             return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Condition \(position) needs some text." : nil
         case .number:
-            return number.isFinite && number >= 0 ? nil : "Condition \(position) needs a number of 0 or more."
+            guard number.isFinite && number >= 0 else { return "Condition \(position) needs a number of 0 or more." }
+            let limit = (field == .sizeAtLeast || field == .sizeAtMost) ? Self.maxMegabytes : Self.maxDays
+            return number <= limit ? nil : "Condition \(position) number is too large."
         case .kind:
             return nil
         }
