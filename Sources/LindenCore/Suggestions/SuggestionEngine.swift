@@ -284,7 +284,7 @@ public struct SuggestionEngine: Sendable {
         for info in group {
             guard let snapshot = info.snapshot,
                   let destination = Planner.freeName(info.name, in: folder, claimed: claiming,
-                                                     itemExists: { FileManager.default.fileExists(atPath: $0.path) })
+                                                     itemExists: Planner.entryExists)
             else { throw SuggestionEngineError.noFreeName }
             claiming.insert(destination.path)
             suggestions.append(Suggestion(id: UUID(), source: info.url, snapshot: snapshot, folderName: decision.folderName,

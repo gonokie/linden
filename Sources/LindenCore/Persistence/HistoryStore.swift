@@ -162,13 +162,22 @@ public final class HistoryStore {
 
     /// Resolves a full entry id, or a short unique prefix of one. Prefixes
     /// shorter than 4 characters are rejected to avoid accidental matches.
+    /// True when `text` is a valid UUID prefix (at least 4 hex or hyphen
+    /// characters), so SQLite LIKE wildcards can never match arbitrary rows.
+    private static func isValidReferencePrefix(_ text: String) -> Bool {
+        text.count >= 4 && text.utf8.allSatisfy { byte in
+            (byte >= 0x30 && byte <= 0x39) || (byte >= 0x41 && byte <= 0x46)
+                || (byte >= 0x61 && byte <= 0x66) || byte == 0x2D
+        }
+    }
+
     public func entry(reference: String) throws -> HistoryReferenceMatch {
         if let id = UUID(uuidString: reference) {
             return try entry(id: id).map { .found($0) } ?? .notFound
         }
-        guard reference.count >= 4 else { return .notFound }
+        guard Self.isValidReferencePrefix(reference) else { return .notFound }
         let matches = try database.query(
-            "SELECT * FROM history WHERE lower(id) LIKE ? ORDER BY date DESC, rowid DESC LIMIT 2",
+            "SELECT \(Self.columns) FROM history WHERE lower(id) LIKE ? ORDER BY date DESC, rowid DESC LIMIT 2",
             [.text(reference.lowercased() + "%")]
         ).compactMap(Self.decode)
         switch matches.count {
@@ -181,7 +190,7 @@ public final class HistoryStore {
     /// Every entry belonging to one run, newest first.
     public func entries(runID: UUID) throws -> [HistoryEntry] {
         try database.query(
-            "SELECT * FROM history WHERE run_id = ? ORDER BY date DESC, rowid DESC",
+            "SELECT \(Self.columns) FROM history WHERE run_id = ? ORDER BY date DESC, rowid DESC",
             [.text(runID.uuidString)]
         ).compactMap(Self.decode)
     }
@@ -202,7 +211,7 @@ public final class HistoryStore {
             let result = try entries(runID: runID)
             return result.isEmpty ? .notFound : .found(result)
         }
-        guard runReference.count >= 4 else { return .notFound }
+        guard Self.isValidReferencePrefix(runReference) else { return .notFound }
         let rows = try database.query(
             "SELECT DISTINCT run_id FROM history WHERE lower(run_id) LIKE ? LIMIT 2",
             [.text(runReference.lowercased() + "%")]

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Linden contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import Darwin
 import Foundation
 import Testing
 @testable import LindenCore
@@ -170,6 +171,38 @@ struct PlanRunnerTests {
         #expect(entry.kind == .trash)
         #expect(entry.resultPath == fixture.trash.appendingPathComponent("cache.tmp").path)
         #expect(fixture.exists(fixture.trash.appendingPathComponent("cache.tmp")))
+    }
+
+    @Test("Moving directly into a package such as an .app bundle is refused")
+    func refusesPackageBaseFolder() throws {
+        let fixture = try ExecutionFixture()
+        let bundle = fixture.tmp.url.appendingPathComponent("Tool.app", isDirectory: true)
+        try FileManager.default.createDirectory(at: bundle.appendingPathComponent("Contents"), withIntermediateDirectories: true)
+        let file = try fixture.write("a.pdf", "data")
+        let snapshot = try #require(FileSnapshot.take(file))
+        let step = PlannedStep(source: file, ruleName: "Into app",
+                               operation: .move(to: bundle.appendingPathComponent("a.pdf")),
+                               sourceSnapshot: snapshot, boundary: bundle)
+        let report = fixture.runner.execute(Plan(steps: [step]))
+        #expect(report.applied.isEmpty)
+        guard case .unsafeDestination = report.failures.first?.reason else {
+            Issue.record("expected unsafeDestination, got \(String(describing: report.failures.first?.reason))")
+            return
+        }
+        #expect(fixture.exists(file))
+        #expect(!fixture.exists(bundle.appendingPathComponent("a.pdf")))
+    }
+
+    @Test("A cross-volume move cleans up the destination copy if removing the original fails")
+    func crossVolumeCleansUpCopyOnUnlinkFailure() throws {
+        let fixture = try ExecutionFixture()
+        let source = try fixture.write("a.pdf", "important")
+        let destination = fixture.outside.appendingPathComponent("a.pdf")
+        #expect(throws: ExecutionFailureReason.self) {
+            try PlanRunner.copyAndRemove(from: source, to: destination, removeSource: { _ in EACCES })
+        }
+        #expect(fixture.exists(source))
+        #expect(!fixture.exists(destination))
     }
 }
 
