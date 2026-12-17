@@ -93,7 +93,7 @@ public struct FolderChoice: Sendable, Equatable {
 
 /// Failures from a `FolderSuggester` that change how `SuggestionEngine`
 /// handles the file or the rest of the run.
-public enum FolderSuggesterError: Error, Sendable, Equatable {
+enum FolderSuggesterError: Error, Sendable, Equatable {
     /// The model refused to process this file (for example, Apple
     /// Intelligence's safety guardrail).
     case refused
