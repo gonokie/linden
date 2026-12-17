@@ -178,6 +178,8 @@ struct SuggestionIndexTests {
         try upgraded.store(CachedAnswer(folderName: "CVs", isNewFolder: true, confidence: .medium, reason: "", kind: .resume),
                            for: root.appendingPathComponent("cv.pdf"), snapshot: snapshot, now: fixedNow)
         #expect(try upgraded.kindFolders(in: root) == [.resume: "CVs"])
+        try upgraded.storeRefusal(for: root.appendingPathComponent("private.pdf"), snapshot: snapshot, now: fixedNow)
+        #expect(try upgraded.wasRefused(root.appendingPathComponent("private.pdf"), snapshot: snapshot))
     }
 
     @Test("Dismissed files stay dismissed until they change")

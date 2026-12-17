@@ -168,6 +168,23 @@ public struct AppleIntelligenceSuggester: FolderSuggester {
         ]), dependencies: [])
     }
 
+    static func translate(_ error: any Error) -> any Error {
+        guard let generation = error as? LanguageModelSession.GenerationError else { return error }
+        switch generation {
+        case .rateLimited: return FolderSuggesterError.rateLimited
+        case .guardrailViolation, .refusal: return FolderSuggesterError.refused
+        default: return error
+        }
+    }
+
+    private static func respond<T>(_ work: () async throws -> T) async throws -> T {
+        do {
+            return try await work()
+        } catch {
+            throw translate(error)
+        }
+    }
+
     /// A forced choice: the model can only answer with one of the offered
     /// names or "none of these", so it can't invent a near-miss name.
     public func chooseExisting(for file: FileSample, among folders: [FolderProfile]) async throws -> FolderChoice {
@@ -178,7 +195,9 @@ public struct AppleIntelligenceSuggester: FolderSuggester {
         let schema = try Self.choiceSchema(names)
         // A fresh session per question: no file can influence the answer for another.
         let session = LanguageModelSession(instructions: Self.chooseInstructions)
-        let content = try await session.respond(to: Self.prompt(for: file, existingFolders: fitting), schema: schema).content
+        let content = try await Self.respond {
+            try await session.respond(to: Self.prompt(for: file, existingFolders: fitting), schema: schema).content
+        }
         let picked = try content.value(String.self, forProperty: "folder")
         return FolderChoice(folder: names.contains(picked) ? picked : nil,
                             fileIs: try content.value(String.self, forProperty: "fileIs"),
@@ -189,8 +208,10 @@ public struct AppleIntelligenceSuggester: FolderSuggester {
         let (file, fitting) = await Self.fitted(file, existingFolders, instructions: Self.newFolderInstructions,
                                                 schema: NewFolderAnswer.generationSchema)
         let session = LanguageModelSession(instructions: Self.newFolderInstructions)
-        let answer = try await session.respond(to: Self.prompt(for: file, existingFolders: fitting),
-                                               generating: NewFolderAnswer.self).content
+        let answer = try await Self.respond {
+            try await session.respond(to: Self.prompt(for: file, existingFolders: fitting),
+                                      generating: NewFolderAnswer.self).content
+        }
         let confidence: SuggestionConfidence = switch answer.confidence {
         case .low: .low
         case .medium: .medium
@@ -201,8 +222,10 @@ public struct AppleIntelligenceSuggester: FolderSuggester {
 
     public func confirm(_ file: FileSample, belongsIn folder: FolderProfile) async throws -> Bool? {
         let session = LanguageModelSession(instructions: Self.confirmInstructions)
-        return try await session.respond(to: Self.confirmPrompt(for: file, folder: folder),
-                                         generating: Verdict.self).content.belongs
+        return try await Self.respond {
+            try await session.respond(to: Self.confirmPrompt(for: file, folder: folder),
+                                      generating: Verdict.self).content.belongs
+        }
     }
 }
 

@@ -145,6 +145,37 @@ struct LindenModelSuggestionTests {
         await model.findSuggestions(in: id)
         #expect(model.suggestions(for: id).isEmpty)
     }
+
+    @Test("A rate-limited background run stops and retries when the app comes forward")
+    func rateLimitedRetriedOnForeground() async throws {
+        let state = ToggleThrottle()
+        let suggester = ScriptedSuggester { _, _ in
+            if state.isThrottled { throw FolderSuggesterError.rateLimited }
+            return FolderProposal(folder: "Travel", confidence: .high, reason: "A trip.")
+        }
+        let (model, id) = try makeModel(suggester: suggester, index: try SuggestionIndex.inMemory())
+        try fixture.write("flight.txt")
+
+        await model.prepareSuggestions(in: id)
+        #expect(model.rateLimitedFolders.contains(id))
+        #expect(model.suggestions(for: id).isEmpty)
+        #expect(model.suggestionProblems(for: id).isEmpty)
+
+        state.isThrottled = false
+        model.retryRateLimitedFolders()
+        await model.waitForPreparation()
+        #expect(!model.rateLimitedFolders.contains(id))
+        #expect(model.suggestions(for: id).map(\.folderName) == ["Travel"])
+    }
+}
+
+private final class ToggleThrottle: @unchecked Sendable {
+    private let lock = NSLock()
+    private var _throttled = true
+    var isThrottled: Bool {
+        get { lock.withLock { _throttled } }
+        set { lock.withLock { _throttled = newValue } }
+    }
 }
 
 /// Holds the first question until the test opens it, so the test can look

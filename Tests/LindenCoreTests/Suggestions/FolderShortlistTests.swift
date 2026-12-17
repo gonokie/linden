@@ -46,6 +46,15 @@ struct FolderShortlistTests {
         #expect(FolderShortlist.rank(sample("x.pdf"), among: [], limit: 3).isEmpty)
     }
 
+    @Test("Best picks the strongest match even when there are only a few folders")
+    func bestSmallList() {
+        let two = [FolderProfile(name: "Recipes", sampleNames: ["lasagne.txt"]),
+                   FolderProfile(name: "Travel", sampleNames: ["boarding-pass.pdf"])]
+        #expect(FolderShortlist.best(sample("flight.pdf", "Boarding pass to Lisbon"), among: two)?.name == "Travel")
+        #expect(FolderShortlist.best(sample("anything.pdf"), among: [two[0]])?.name == "Recipes")
+        #expect(FolderShortlist.best(sample("anything.pdf"), among: []) == nil)
+    }
+
     @Test("With nothing to go on, the original order is kept")
     func stable() {
         let names = FolderShortlist.rank(sample("0000314873.pdf"), among: folders, limit: 50).map(\.name)

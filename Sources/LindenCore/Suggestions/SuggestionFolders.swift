@@ -147,10 +147,10 @@ extension SuggestionEngine {
 
     /// The folder most files from the same site are in, if the check agrees
     /// (or can't check, then medium). Nil if there's no clear folder.
-    func siteDecision(_ sample: FileSample, profiles: [FolderProfile]) async -> Decision? {
+    func siteDecision(_ sample: FileSample, profiles: [FolderProfile]) async throws -> Decision? {
         guard let site = sample.source, let voted = Self.siteVote(site, among: profiles) else { return nil }
         let reason = "Downloaded from \(site), like \(voted.sites[site] ?? 0) files already in \(voted.name)."
-        switch try? await suggester.confirm(sample, belongsIn: voted) {
+        switch try await confirmOrNil(sample, belongsIn: voted) {
         case true?: return Decision(folderName: voted.name, isNew: false, confidence: .high, reason: reason)
         case nil: return Decision(folderName: voted.name, isNew: false, confidence: .medium, reason: reason)
         case false?: return nil
@@ -169,8 +169,8 @@ extension SuggestionEngine {
     }
 
     /// The folder the file name names, high if the check agrees; nil otherwise.
-    func nameMentionDecision(_ sample: FileSample, folder: FolderProfile) async -> Decision? {
-        guard (try? await suggester.confirm(sample, belongsIn: folder)) ?? nil == true else { return nil }
+    func nameMentionDecision(_ sample: FileSample, folder: FolderProfile) async throws -> Decision? {
+        guard try await confirmOrNil(sample, belongsIn: folder) == true else { return nil }
         return Decision(folderName: folder.name, isNew: false, confidence: .high,
                         reason: "The file name mentions \(folder.name), and Linden's check agrees it belongs there.")
     }
@@ -178,8 +178,8 @@ extension SuggestionEngine {
     /// The folder the file's text names (a code or acronym such as "DCU"):
     /// medium if the check agrees or can't check, and still offered at low
     /// if it disagrees, since a folder the file names beats a made-up one.
-    func textMentionDecision(_ sample: FileSample, folder: FolderProfile, kind: DocumentKind?) async -> Decision {
-        let agrees = (try? await suggester.confirm(sample, belongsIn: folder)) ?? nil
+    func textMentionDecision(_ sample: FileSample, folder: FolderProfile, kind: DocumentKind?) async throws -> Decision {
+        let agrees = try await confirmOrNil(sample, belongsIn: folder)
         return agrees == false
             ? Decision(folderName: folder.name, isNew: false, confidence: .low,
                        reason: "The file mentions \(folder.name), but Linden's check doubts it fits with the files there.", kind: kind)

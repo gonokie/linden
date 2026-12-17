@@ -38,7 +38,7 @@ public final class SuggestionIndex: @unchecked Sendable {
     static let maxAge: TimeInterval = 7 * 86_400
     /// A file the model failed on is tried again after this, or when it changes.
     static let failureRetry: TimeInterval = 3_600
-    private static let currentSchemaVersion = 2
+    private static let currentSchemaVersion = 3
     private let lock = NSLock()
     private let database: SQLiteDatabase
 
@@ -59,12 +59,14 @@ public final class SuggestionIndex: @unchecked Sendable {
     }
 
     /// Version 1: answers. Version 2: the kind of each answered file.
+    /// Version 3: whether the model refused the file.
     private func migrate() throws {
         guard case .integer(let version) = try database.query("PRAGMA user_version").first?.first,
               version < Self.currentSchemaVersion else { return }
         try database.transaction {
             if version < 1 { try createAnswers() }
             if version < 2 { try database.execute("ALTER TABLE answers ADD COLUMN kind TEXT") }
+            if version < 3 { try database.execute("ALTER TABLE answers ADD COLUMN refused INTEGER NOT NULL DEFAULT 0") }
             try database.execute("PRAGMA user_version = \(Self.currentSchemaVersion)")   // an Int, not user input
         }
     }
@@ -150,9 +152,30 @@ public final class SuggestionIndex: @unchecked Sendable {
         try lock.withLock {
             try !database.query("""
                 SELECT 1 FROM answers
-                WHERE path = ? AND \(Self.matchesSnapshot) AND dismissed = 0 AND folder IS NULL AND stored >= ?
+                WHERE path = ? AND \(Self.matchesSnapshot) AND dismissed = 0 AND refused = 0 AND folder IS NULL AND stored >= ?
                 """, [.text(url.path)] + snapshotValues(snapshot)
                     + [.real(now.addingTimeInterval(-Self.failureRetry).timeIntervalSinceReferenceDate)]).isEmpty
+        }
+    }
+
+    /// Remembers that the model refused this file, so Linden won't ask again
+    /// until the file changes.
+    public func storeRefusal(for url: URL, snapshot: FileSnapshot, now: Date = Date()) throws {
+        try lock.withLock {
+            try database.execute("""
+                INSERT OR REPLACE INTO answers (path, parent, device, inode, size, modified_ns, stored, dismissed, refused)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 0, 1)
+                """, [.text(url.path), .text(Self.folderKey(url.deletingLastPathComponent()))] + snapshotValues(snapshot)
+                    + [.real(now.timeIntervalSinceReferenceDate)])
+        }
+    }
+
+    public func wasRefused(_ url: URL, snapshot: FileSnapshot) throws -> Bool {
+        try lock.withLock {
+            try !database.query("""
+                SELECT 1 FROM answers
+                WHERE path = ? AND \(Self.matchesSnapshot) AND dismissed = 0 AND refused = 1
+                """, [.text(url.path)] + snapshotValues(snapshot)).isEmpty
         }
     }
 

@@ -14,6 +14,11 @@ import NaturalLanguage
 /// descriptions are in Apple's on-device sentence embedding. Nothing leaves
 /// the Mac.
 enum FolderShortlist {
+    /// The single best-matching folder, scoring even small folder lists.
+    static func best(_ sample: FileSample, among profiles: [FolderProfile]) -> FolderProfile? {
+        rank(sample, among: profiles, limit: 1).first
+    }
+
     /// The best `limit` folders, best first; ties keep the given order.
     static func rank(_ sample: FileSample, among profiles: [FolderProfile], limit: Int) -> [FolderProfile] {
         guard profiles.count > limit else { return profiles }
