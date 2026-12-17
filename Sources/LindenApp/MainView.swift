@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Linden contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import AppKit
 import LindenCore
 import SwiftUI
 
@@ -33,6 +34,10 @@ struct MainView: View {
             case .activity: selection = .activity
             case .preview, nil: break
             }
+            model.retryRateLimitedFolders()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            model.retryRateLimitedFolders()
         }
         .alert("Linden", isPresented: errorShown) {
             Button("OK") { model.lastError = nil }

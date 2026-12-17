@@ -14,14 +14,14 @@ import Testing
 final class ScriptedSuggester: FolderSuggester, @unchecked Sendable {
     private let lock = NSLock()
     private let answer: @Sendable (FileSample, [FolderProfile]) throws -> FolderProposal
-    private let confirmAnswer: (@Sendable (FileSample, FolderProfile) -> Bool)?
+    private let confirmAnswer: (@Sendable (FileSample, FolderProfile) throws -> Bool)?
     private let kindAnswer: (@Sendable (FileSample) -> DocumentKind?)?
     private var _asked: [FileSample] = []
     var asked: [FileSample] { lock.withLock { _asked } }
 
     /// `confirm` nil means this suggester can't double-check its answers.
     init(_ answer: @escaping @Sendable (FileSample, [FolderProfile]) throws -> FolderProposal,
-         confirm: (@Sendable (FileSample, FolderProfile) -> Bool)? = nil,
+         confirm: (@Sendable (FileSample, FolderProfile) throws -> Bool)? = nil,
          kind: (@Sendable (FileSample) -> DocumentKind?)? = nil) {
         self.answer = answer
         confirmAnswer = confirm
@@ -40,7 +40,7 @@ final class ScriptedSuggester: FolderSuggester, @unchecked Sendable {
     }
 
     func confirm(_ file: FileSample, belongsIn folder: FolderProfile) async throws -> Bool? {
-        confirmAnswer?(file, folder)
+        try confirmAnswer?(file, folder)
     }
 
     func proposeNewFolder(for file: FileSample, existingFolders: [FolderProfile]) async throws -> FolderProposal {

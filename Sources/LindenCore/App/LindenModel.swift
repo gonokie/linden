@@ -31,6 +31,9 @@ public final class LindenModel {
     public private(set) var isFindingSuggestions = false
     /// Folders whose suggestions are being prepared in the background.
     public private(set) var preparingFolders: Set<WatchedFolder.ID> = []
+    /// Folders whose last suggestion run stopped early because the model was
+    /// rate-limited; retried when the app comes to the foreground.
+    public private(set) var rateLimitedFolders: Set<WatchedFolder.ID> = []
     private var suggestionResults: [WatchedFolder.ID: SuggestionResult] = [:]
 
     @ObservationIgnored private let config: ConfigStore
@@ -139,6 +142,9 @@ public final class LindenModel {
     }
 
     public func removeFolder(_ id: WatchedFolder.ID) {
+        preparation[id]?.cancel()
+        preparation.removeValue(forKey: id)
+        rateLimitedFolders.remove(id)
         commit(folders.filter { $0.id != id })
     }
 
@@ -260,11 +266,6 @@ public final class LindenModel {
         schedulePreparation(folder.id)
     }
 
-    /// Waits for background preparation in progress (for tests and the CLI).
-    public func waitForPreparation() async {
-        for task in preparation.values { await task.value }
-    }
-
     private func schedulePreparation(_ folderID: WatchedFolder.ID) {
         guard suggester != nil, suggestionIndex != nil else { return }
         preparation[folderID]?.cancel()
@@ -289,12 +290,43 @@ public final class LindenModel {
                     await self?.showPartial(partial, in: folderID)
                 }
                 suggestionResults[folderID] = result
-            } while result.hasMore && !Task.isCancelled
+            } while result.hasMore && !result.wasRateLimited && !Task.isCancelled
+            if result.wasRateLimited {
+                rateLimitedFolders.insert(folderID)
+            } else {
+                rateLimitedFolders.remove(folderID)
+            }
         } catch is CancellationError {
             return
         } catch {
             lastError = "Couldn't look for suggestions: \(error.localizedDescription)"
         }
+    }
+
+    public func refreshActivity() {
+        do {
+            activity = try history.entries(limit: 500)
+        } catch {
+            lastError = "Couldn't read history: \(error)"
+        }
+    }
+}
+
+extension LindenModel {
+    /// Retries folders whose background suggestion run stopped on a rate limit
+    /// once the app comes to the foreground.
+    public func retryRateLimitedFolders() {
+        let pending = rateLimitedFolders
+        guard !pending.isEmpty else { return }
+        rateLimitedFolders.removeAll()
+        for folderID in pending where folders.contains(where: { $0.id == folderID && $0.isEnabled }) {
+            schedulePreparation(folderID)
+        }
+    }
+
+    /// Waits for background preparation in progress (for tests and the CLI).
+    public func waitForPreparation() async {
+        for task in preparation.values { await task.value }
     }
 
     /// Moves the approved files through the normal runner (every safety
@@ -322,16 +354,6 @@ public final class LindenModel {
         suggestionResults[folderID]?.suggestions.removeAll { $0.id == suggestionID }
     }
 
-    public func refreshActivity() {
-        do {
-            activity = try history.entries(limit: 500)
-        } catch {
-            lastError = "Couldn't read history: \(error)"
-        }
-    }
-}
-
-extension LindenModel {
     /// Shows new answers at once, keeping earlier ones for files not yet re-answered.
     fileprivate func showPartial(_ partial: SuggestionResult, in folderID: WatchedFolder.ID) {
         let sources = Set(partial.suggestions.map(\.source))
