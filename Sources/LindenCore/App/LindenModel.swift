@@ -200,14 +200,9 @@ public final class LindenModel {
         return try DryRun.plan(root: folder.url, rules: folder.rules)
     }
 
-    public func runNow(_ folderID: WatchedFolder.ID) async -> RunReport? {
-        let plan: Plan
-        do {
-            plan = try preview(folderID)
-        } catch {
-            lastError = "Couldn't read the folder: \(error.localizedDescription)"
-            return nil
-        }
+    /// Executes a previously previewed plan without re-scanning the folder, so
+    /// only the files the user confirmed (with their verified snapshots) move.
+    public func execute(_ plan: Plan) async -> RunReport {
         let report = await service.perform { runner in runner.execute(plan) }
         refreshActivity()
         return report

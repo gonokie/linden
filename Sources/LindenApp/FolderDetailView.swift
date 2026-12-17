@@ -71,11 +71,19 @@ struct FolderDetailView: View {
         .formStyle(.grouped)
         .navigationTitle(folder.url.lastPathComponent)
         .onAppear { if ScreenshotPage.current == .preview { preview = plan() } }
+        .onChange(of: folder.rules) { preview = nil }
         .toolbar {
             ToolbarItemGroup {
                 Button("Preview", systemImage: "eye") { preview = plan() }
                     .help("Show what the rules would do, without changing anything")
-                Button("Run Now", systemImage: "play.fill") { pendingRun = plan() }
+                Button("Run Now", systemImage: "play.fill") {
+                    guard let planned = plan() else { return }
+                    if planned.steps.isEmpty {
+                        preview = planned
+                    } else {
+                        pendingRun = planned
+                    }
+                }
                     .disabled(running || folder.rules.isEmpty)
                     .help("Apply the rules to the files here now")
             }
@@ -111,10 +119,11 @@ struct FolderDetailView: View {
     }
 
     private func runNow() {
+        guard let confirmed = pendingRun else { return }
         pendingRun = nil
         running = true
         Task {
-            lastRun = await model.runNow(folder.id)
+            lastRun = await model.execute(confirmed)
             preview = nil
             running = false
         }

@@ -98,17 +98,22 @@ struct LindenModelTests {
         #expect(fixture.exists(fixture.root.appendingPathComponent("a.pdf")))
     }
 
-    @Test("Run Now applies the plan and shows it in Activity; Undo reverses it")
-    func runNowAndUndo() async throws {
+    @Test("Executing a previewed plan moves only confirmed files and updates Activity; Undo reverses it")
+    func executeAndUndo() async throws {
         let model = makeModel()
         model.addFolder(fixture.root)
         let folderID = try #require(model.folders.first?.id)
         fixture.rules.forEach { model.saveRule($0, in: folderID) }
         let file = try fixture.write("a.pdf")
 
-        let report = try #require(await model.runNow(folderID))
+        let plan = try model.preview(folderID)
+        // A file arriving after Preview must not be moved when the confirmed plan runs.
+        let newcomer = try fixture.write("late.pdf")
+
+        let report = await model.execute(plan)
         #expect(report.applied.count == 1)
         #expect(!fixture.exists(file))
+        #expect(fixture.exists(newcomer))
         let entry = try #require(model.activity.first)
         #expect(entry.status == .applied)
 
