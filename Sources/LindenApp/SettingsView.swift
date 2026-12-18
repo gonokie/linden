@@ -48,15 +48,10 @@ struct SettingsView: View {
 
             capabilitySection
 
-            Section("Linden's Own Model") {
-                Text("An optional small model tuned specifically for sorting files is planned as a verified "
-                     + "on-demand download. It is never bundled or downloaded without your choice.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            hardwareProfilesSection
         }
         .formStyle(.grouped)
-        .frame(width: 520, height: 460)
+        .frame(width: 540, height: 580)
         .onAppear(perform: syncFromModel)
     }
 
@@ -139,6 +134,42 @@ struct SettingsView: View {
         }
     }
 
+    private var hardwareProfilesSection: some View {
+        let memoryGB = HardwareModelSelector.currentPhysicalMemoryGB()
+        let pressure = HardwareModelSelector.currentMemoryPressure()
+        let recommended = HardwareModelSelector.selectModel(physicalMemoryGB: memoryGB)
+        return Section("Linden's Optional Model Profiles") {
+            HStack {
+                Text("This Mac: \(memoryGB) GB unified memory")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text("Recommended: \(recommended.tier.title)")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+            }
+            if pressure != .normal {
+                let label = pressure == .critical ? "Critical memory pressure" : "Elevated memory pressure"
+                Label("\(label) detected right now; loading larger models may swap.",
+                      systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
+            ForEach(HardwareModelSelector.catalog) { profile in
+                ModelProfileRow(
+                    profile: profile,
+                    compatibility: HardwareModelSelector.compatibility(of: profile,
+                                                                       physicalMemoryGB: memoryGB,
+                                                                       pressure: pressure)
+                )
+            }
+            Text("Optional models are never bundled or downloaded without your choice. "
+                 + "Recommendations reflect your Mac's memory and current pressure, not hard locks.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
     private var urlProblem: String? {
         do {
             _ = try LoopbackURL.validate(baseURL)
@@ -197,6 +228,50 @@ private struct CapabilityRow: View {
         case .verified: .green
         case .untested: .orange
         case .unavailable: .secondary
+        }
+    }
+}
+
+private struct ModelProfileRow: View {
+    let profile: ModelProfile
+    let compatibility: MemoryCompatibility
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Text(profile.displayName)
+                    .fontWeight(.medium)
+                Badge(text: profile.tier.title, color: .secondary)
+                if case .recommended = compatibility {
+                    Badge(text: "Recommended", color: .accentColor)
+                }
+                Spacer()
+                Badge(text: profile.evaluationStatus.rawValue, color: statusColor)
+            }
+            Text("\(profile.modelID) · Q\(profile.quantization) · "
+                 + "\(ModelProfile.formatDownloadSize(megabytes: profile.estimatedDownloadMB)) · "
+                 + "\(profile.contextLength / 1024)k ctx · min \(profile.minimumMemoryGB) GB")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text("Capabilities: Selection \(profile.capabilities.folderSelection.rawValue), "
+                 + "Naming \(profile.capabilities.newFolderNaming.rawValue), "
+                 + "Docs \(profile.capabilities.documentUnderstanding.rawValue)")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            if case .warning(let message) = compatibility {
+                Label(message, systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    private var statusColor: Color {
+        switch profile.evaluationStatus {
+        case .benchmarked: .green
+        case .experimental: .orange
+        case .unverified: .secondary
         }
     }
 }
