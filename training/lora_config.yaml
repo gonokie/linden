@@ -1,0 +1,31 @@
+# Linden — open-source file organizer for macOS
+# Copyright (C) 2026 Linden contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# MLX-LM LoRA fine-tuning config for a 1-4B Apache-2.0 instruct model on
+# Apple Silicon (fits in 16 GB unified memory with grad_checkpoint enabled).
+
+model: "Qwen/Qwen2.5-3B-Instruct"
+train: true
+fine_tune_type: lora
+data: "training/data"
+adapter_path: "training/adapters"
+
+seed: 42
+num_layers: 16
+batch_size: 2
+iters: 600
+val_batches: 25
+learning_rate: 1e-5
+steps_per_report: 25
+steps_per_eval: 100
+save_every: 200
+max_seq_length: 2048
+grad_checkpoint: true
+mask_prompt: true
+
+lora_parameters:
+  rank: 16
+  alpha: 32
+  dropout: 0.05
+  scale: 2.0
