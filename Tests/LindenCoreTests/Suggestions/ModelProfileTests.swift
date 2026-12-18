@@ -76,8 +76,15 @@ struct ModelProfileTests {
             #expect(!ModelProfile.formatDownloadSize(megabytes: profile.estimatedDownloadMB).isEmpty)
         }
         #expect(ModelProfile.formatDownloadSize(megabytes: 850) == "850 MB")
-        let larger = HardwareModelSelector.profile(for: .balanced)
-        #expect(ModelProfile.formatDownloadSize(megabytes: larger.estimatedDownloadMB).hasSuffix("GB"))
+        let compact = HardwareModelSelector.profile(for: .lightweight)
+        #expect(ModelProfile.formatDownloadSize(megabytes: compact.estimatedDownloadMB).hasSuffix("MB"))
+        let balanced = HardwareModelSelector.profile(for: .balanced)
+        #expect(balanced.evaluationStatus == .benchmarked)
+        #expect(balanced.capabilities.folderSelection == .verified)
+        #expect(ModelProfile.formatDownloadSize(megabytes: balanced.estimatedDownloadMB).hasSuffix("GB"))
+        let enhanced = HardwareModelSelector.profile(for: .enhanced)
+        #expect(enhanced.evaluationStatus == .benchmarked)
+        #expect(enhanced.capabilities.documentUnderstanding == .verified)
     }
 
     @Test("Reads host physical memory and maps Darwin memory pressure levels")
