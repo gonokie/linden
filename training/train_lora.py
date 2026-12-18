@@ -38,6 +38,12 @@ def _patch_chat_dataset_disable_thinking() -> None:
                     add_generation_prompt=True,
                     enable_thinking=False,
                 )
+                full_text = apply(
+                    messages,
+                    tools=tools,
+                    tokenize=False,
+                    enable_thinking=False,
+                )
             except TypeError:
                 prefix_text = apply(
                     messages[:-1],
@@ -45,10 +51,23 @@ def _patch_chat_dataset_disable_thinking() -> None:
                     tokenize=False,
                     add_generation_prompt=True,
                 )
-            eos = self.tokenizer.eos_token or ""
-            assistant_text = messages[-1]["content"] + eos
+                full_text = apply(
+                    messages,
+                    tools=tools,
+                    tokenize=False,
+                )
+            if full_text.startswith(prefix_text):
+                suffix = full_text[len(prefix_text):]
+                for tag in ("<think>\n\n</think>\n\n", "<think>\n\n</think>\n", "<think>\n\n</think>"):
+                    if suffix.startswith(tag):
+                        suffix = suffix[len(tag):]
+                        break
+                full_text = prefix_text + suffix
+            else:
+                eos = self.tokenizer.eos_token or ""
+                full_text = prefix_text + messages[-1]["content"] + eos
             prompt_tokens = self.tokenizer.encode(prefix_text, add_special_tokens=False)
-            full_tokens = self.tokenizer.encode(prefix_text + assistant_text, add_special_tokens=False)
+            full_tokens = self.tokenizer.encode(full_text, add_special_tokens=False)
             return (full_tokens, len(prompt_tokens) if self.mask_prompt else 0)
         return original_process(self, d)
 
