@@ -46,12 +46,17 @@ FILE_KINDS: dict[str, str] = {
     ".sh": "Documents",
     ".yml": "Documents",
     ".tf": "Documents",
+    ".pem": "Documents",
+    ".pub": "Documents",
     ".xlsx": "Spreadsheets",
     ".csv": "Spreadsheets",
     ".pptx": "Presentations",
     ".png": "Images",
     ".jpg": "Images",
+    ".jpeg": "Images",
     ".zip": "Archives",
+    ".dmg": "Disk Images",
+    ".pkg": "Applications",
 }
 
 
@@ -893,19 +898,189 @@ DOMAINS: tuple[SyntheticDomain, ...] = (
             ),
         ),
     ),
+    SyntheticDomain(
+        key="disk_images",
+        folder_names=("Disk Images", "Installers", "DMGs"),
+        new_folder_name="Disk Images",
+        folder_topic="macOS application disk images and installers",
+        reason_template="App installers and disk images belong together.",
+        existing_samples=(
+            ("CedarNotes-1.4-arm64.dmg", None),
+            ("HarbourVPN-2.1.dmg", None),
+        ),
+        files=(
+            SyntheticFile(
+                name="KestrelPlayer-3.0-arm64.dmg",
+                excerpt=None,
+                file_is="a macOS application disk image",
+                doc_kind="code or software",
+                file_topic="macOS software installer disk image",
+            ),
+            SyntheticFile(
+                name="SolsticeEditor-0.9.2.dmg",
+                excerpt=None,
+                file_is="a macOS app installer image",
+                doc_kind="code or software",
+                file_topic="macOS application disk image",
+            ),
+        ),
+    ),
+    SyntheticDomain(
+        key="security_keys",
+        folder_names=("Security", "Keys & Certs", "Credentials"),
+        new_folder_name="Security",
+        folder_topic="private keys, SSH credentials, and recovery codes",
+        reason_template="Private keys and security credentials belong in a dedicated security folder.",
+        existing_samples=(
+            ("deploy_key_ed25519.pub", "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAISyntheticExampleKey ops@kestrel.example"),
+            ("vault_recovery_codes.pdf", "Two-factor recovery backup codes for personal password vault."),
+        ),
+        files=(
+            SyntheticFile(
+                name="staging-bot.2026-06-14.private-key.pem",
+                excerpt="-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEASyntheticPlaceholderOnly",
+                file_is="a PEM private key file",
+                doc_kind="something else",
+                file_topic="private cryptographic signing key",
+            ),
+            SyntheticFile(
+                name="tls_client_cert_2026.pem",
+                excerpt="-----BEGIN CERTIFICATE-----\nMIIDXTCCAkWgAwIBAgIJSyntheticPlaceholder",
+                file_is="a TLS client certificate file",
+                doc_kind="certificate",
+                file_topic="security client certificate",
+            ),
+        ),
+    ),
+    SyntheticDomain(
+        key="data_archives",
+        folder_names=("Data Archives", "Datasets", "Exports"),
+        new_folder_name="Data Archives",
+        folder_topic="compressed datasets and benchmark archive exports",
+        reason_template="Dataset archives and data exports belong together.",
+        existing_samples=(
+            ("Weather_Station_Dataset_2025.zip", None),
+            ("Transit_Metrics_Export.zip", None),
+        ),
+        files=(
+            SyntheticFile(
+                name="River_Sensor_Dataset_2026-05-01.zip",
+                excerpt=None,
+                file_is="a compressed sensor dataset archive",
+                doc_kind="spreadsheet or data",
+                file_topic="compressed environmental sensor dataset",
+            ),
+            SyntheticFile(
+                name="Survey_Baseline_Exports.zip",
+                excerpt=None,
+                file_is="a zipped baseline metrics archive",
+                doc_kind="spreadsheet or data",
+                file_topic="compressed baseline data archive",
+            ),
+        ),
+    ),
+    SyntheticDomain(
+        key="interviews",
+        folder_names=("Interviews", "Interview Prep", "Hiring Notes"),
+        new_folder_name="Interviews",
+        folder_topic="interview transcripts, debrief notes, and prep sheets",
+        reason_template="Interview notes and transcripts belong together.",
+        existing_samples=(
+            ("System_Design_Interview_Notes.txt", "Interview debrief: discussed caching, sharding, and rate limiting."),
+            ("Behavioural_Prep_Questions.pdf", "STAR framework examples for staff engineer interviews."),
+        ),
+        files=(
+            SyntheticFile(
+                name="call_notes_Samira_Patel_Backend_Engineer_2026-04-10.txt",
+                excerpt="Interview transcript for Backend Engineer role with Samira Patel. Covered Go concurrency, SQL indexing, and on-call rotation.",
+                file_is="an interview call transcript",
+                doc_kind="letter",
+                file_topic="job interview transcript notes",
+            ),
+            SyntheticFile(
+                name="Panel_Feedback_Product_Designer.pdf",
+                excerpt="Hiring panel notes for Senior Product Designer interview. Portfolio walkthrough and accessibility review.",
+                file_is="interview panel notes",
+                doc_kind="letter",
+                file_topic="candidate interview notes",
+            ),
+        ),
+    ),
+    SyntheticDomain(
+        key="course_cs201",
+        folder_names=("CS201", "CS201 Systems"),
+        new_folder_name="CS201",
+        folder_topic="CS201 computer systems course materials and exams",
+        reason_template="CS201 course exams and labs belong in the CS201 folder.",
+        existing_samples=(
+            ("CS201_Week1_Pointers.pdf", "CS201 Computer Systems: stack frames, pointers, and memory layout in C."),
+            ("CS201_Quiz1_Solution.pdf", "CS201 Quiz 1 solutions: bitwise arithmetic and two's complement."),
+        ),
+        files=(
+            SyntheticFile(
+                name="CS201_Lab3_Allocator.pdf",
+                excerpt="CS201 Lab 3: implement a free-list heap allocator with coalescing blocks.",
+                file_is="a CS201 lab assignment",
+                doc_kind="assignment or coursework",
+                file_topic="CS201 memory allocator coursework",
+            ),
+            SyntheticFile(
+                name="CS201_Midterm_Review.pdf",
+                excerpt="CS201 Computer Systems midterm study sheet: assembly registers and calling conventions.",
+                file_is="a CS201 midterm review guide",
+                doc_kind="lecture or course material",
+                file_topic="CS201 midterm study guide",
+            ),
+        ),
+    ),
+    SyntheticDomain(
+        key="course_cs204",
+        folder_names=("CS204", "CS204 Algorithms"),
+        new_folder_name="CS204",
+        folder_topic="CS204 algorithms course labs and practice tests",
+        reason_template="CS204 algorithms exercises and tests belong in the CS204 folder.",
+        existing_samples=(
+            ("CS204_Lab1_Sorting.pdf", "CS204 Algorithms: quicksort partitioning, mergesort recurrences, and lower bounds."),
+            ("CS204_Practice_Test_A.pdf", "CS204 in-class test: binary heaps, priority queues, and amortized analysis."),
+        ),
+        files=(
+            SyntheticFile(
+                name="CS204_InClass_Retest_2026.pdf",
+                excerpt="CS204 Algorithms retest paper: Dijkstra shortest paths, minimum spanning trees, and dynamic programming.",
+                file_is="a CS204 algorithms test paper",
+                doc_kind="assignment or coursework",
+                file_topic="CS204 algorithms practice test",
+            ),
+            SyntheticFile(
+                name="CS204_Graphs_Exercise_4.pdf",
+                excerpt="CS204 Exercise 4: topological sort, strongly connected components, and cycle detection.",
+                file_is="a CS204 graph algorithms exercise",
+                doc_kind="assignment or coursework",
+                file_topic="CS204 graph algorithms coursework",
+            ),
+        ),
+    ),
 )
 
 # Pairs of (file_domain_key, trap_folder_domain_key) where keywords overlap
-# superficially (e.g., a CV mentioning Rust vs a Rust course folder) but the
-# file genuinely does NOT belong in that folder.
+# superficially (e.g., a CV mentioning Rust vs a Rust course folder, or CS204
+# vs CS201) but the file genuinely does NOT belong in that folder.
 FALSE_FRIEND_PAIRS: tuple[tuple[str, str], ...] = (
     ("cvs", "rust_workshop"),
     ("cvs", "linear_algebra"),
     ("cvs", "kestrel_infra"),
+    ("cvs", "job_applications"),
+    ("job_applications", "cvs"),
     ("job_applications", "rust_workshop"),
     ("job_applications", "kestrel_infra"),
     ("job_applications", "beacon_etl"),
+    ("interviews", "cvs"),
+    ("interviews", "job_applications"),
     ("cover_letters", "kestrel_infra"),
+    ("cover_letters", "cvs"),
+    ("university_admin", "cvs"),
+    ("course_cs204", "course_cs201"),
+    ("course_cs201", "course_cs204"),
     ("invoices", "trips"),
     ("banking", "tax_filings"),
     ("payroll", "tax_filings"),

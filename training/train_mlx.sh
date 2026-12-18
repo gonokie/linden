@@ -32,9 +32,9 @@ python3 -m unittest discover -s training/tests -v
 echo "==> 2/5 Generating $COUNT synthetic chat examples (seed 42)"
 python3 training/generate_dataset.py --out "$DATA_DIR" --count "$COUNT" --seed 42
 
-echo "==> 3/5 Running MLX LoRA fine-tuning on $BASE_MODEL"
+echo "==> 3/5 Running MLX LoRA fine-tuning on $BASE_MODEL (enable_thinking=False)"
 rm -rf "$ADAPTER_DIR" "$FUSED_DIR" "$QUANT_DIR"
-mlx_lm.lora \
+python3 training/train_lora.py \
   --config training/lora_config.yaml \
   --model "$BASE_MODEL" \
   --data "$DATA_DIR" \
