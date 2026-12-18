@@ -12,6 +12,8 @@
 
 | Model (4-bit MLX) | License | Valid JSON | Thinking hits | Choose acc | Confirm acc | New folder safe | Hallucinated paths | Median / P95 | Peak MLX RAM |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `mlx-community/gemma-4-e4b-it-4bit` | Apache-2.0 | **100.0%** | **0** | **75.0%** | **93.3%** | **100.0%** | **0.0%** | 0.691s / 0.987s | 4.87 GB |
+| `mlx-community/gemma-4-e2b-it-4bit` | Apache-2.0 | **100.0%** | **0** | 60.0% | 73.3% | **100.0%** | 3.3% | **0.354s / 0.472s** | 3.32 GB |
 | **`mlx-community/Qwen3.5-4B-MLX-4bit`** | Apache-2.0 | **100.0%** | **0** | **75.0%** | 80.0% | **100.0%** | **0.0%** | 0.804s / 0.958s | 3.35 GB |
 | **`mlx-community/Qwen3-4B-Instruct-2507-4bit`** | Apache-2.0 | **100.0%** | **0** | 65.0% | **86.7%** | **100.0%** | 3.3% | 0.753s / **0.905s** | 2.95 GB |
 | **`ibm-granite/granite-4.2-3b-q4-mlx`** | Apache-2.0 | 97.8% | 1 | 70.0% | 66.7% | 90.0% | **0.0%** | 0.744s / 1.035s | **2.75 GB** |
@@ -32,7 +34,9 @@ All 28 unseen files across `EvalFixture.items` (17), `EvalFixture.categoryItems`
 | Backend | Downloads (17) | Categories (6) | Edge Cases (5) | Total (28) | Wrong-High | Forbidden | Thinking hits | Median / P95 | Total Time | Peak MLX RAM |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | **Apple Intelligence** (macOS 27.0.1) | **17/17** | **6/6** | **5/5** | **28/28 (100%)** | **0** | **0** | N/A | ~2.2s | 89.6s | OS managed |
-| **`Qwen3.5-4B-MLX-4bit` (base)** | **17/17** | **5/6** | **5/5** | **27/28 (96.4%)** | **0** | **0** | **0** | 0.874s / 1.169s | 35.1s | 3.35 GB |
+| **`gemma-4-e2b-it-4bit` (base)** | **17/17** | **6/6** | **5/5** | **28/28 (100%)** | **0** | **0** | **0** | **0.324s / 0.433s** | **16.5s** | 3.35 GB |
+| **`gemma-4-e4b-it-4bit` (base)** | 16/17 | **6/6** | **5/5** | 27/28 (96.4%) | **0** | **0** | **0** | 0.692s / 0.878s | 28.5s | 4.77 GB |
+| **`Qwen3.5-4B-MLX-4bit` (base)** | **17/17** | 5/6 | **5/5** | 27/28 (96.4%) | **0** | **0** | **0** | 0.874s / 1.169s | 35.1s | 3.35 GB |
 | **`Qwen3-4B-Instruct-2507-4bit` (base)** | 16/17 | 4/6 | **5/5** | 25/28 (89.3%) | **0** | **0** | **0** | **0.799s** / 1.059s | 36.7s | 2.97 GB |
 | `Qwen3-4B-Instruct-2507-4bit` + LoRA (300 iters) | 16/17 | 4/6 | 2/5 | 22/28 (78.6%) | **0** | **0** | 40* | 0.810s / **0.973s** | 34.6s | 3.67 GB |
 | `ibm-granite/granite-4.2-3b-q4-mlx` (base) | 15/17 | 3/6 | 2/5 | 20/28 (71.4%) | 1 | **0** | **0** | 0.820s / 1.032s | **30.0s** | **2.76 GB** |
@@ -41,7 +45,43 @@ All 28 unseen files across `EvalFixture.items` (17), `EvalFixture.categoryItems`
 
 ---
 
-## 3. Engineering Findings from Fine-Tuning Experiments
+## 2b. Compact `<2B` MLX Models (8 GB `lightweight` Tier Candidates)
+
+All three Apache-2.0 `<2B` MLX 4-bit checkpoints on the same 28-file `SuggestionEval` (`enable_thinking=False`, `0` thinking tokens across all three):
+
+| Backend (<2B, 4-bit MLX) | Downloads (17) | Categories (6) | Edge Cases (5) | Total (28) | Wrong-High | Forbidden | Median / P95 | Peak MLX RAM |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **`Qwen3-1.7B-4bit` (base)** | 14/17 | **5/6** | **4/5** | **23/28 (82.1%)** | 3 | 1 | **0.373s / 0.446s** | 1.74 GB |
+| **`Qwen2.5-1.5B-Instruct-4bit` (base)** | **15/17** | 4/6 | 3/5 | 22/28 (78.6%) | 1 | **0** | 0.379s / 0.457s | **1.70 GB** |
+| `Qwen2.5-1.5B-Instruct-4bit` + LoRA v2 (100 iters, raw) | **16/17** | 2/6 | 2/5 | 20/28 (71.4%) | **0** | **0** | 0.411s / 0.484s | 2.13 GB |
+| `Qwen3.5-2B-MLX-4bit` (base) | 7/17 | **5/6** | **4/5** | 16/28 (57.1%) | 10 | 1 | 0.389s / 0.476s | 1.98 GB |
+
+---
+
+## 3. v2 LoRA Fine-Tuning (`training/train_lora.py`, `enable_thinking=False` Fix)
+
+Fixing `ChatDataset` to build `(prefix_text, prefix_text + assistant + eos)` with `enable_thinking=False` eliminated the empty `<think>\n\n</think>` leak (`0` thinking hits across all runs). Combined with light regularization (80 iters, `lr 1.5e-5`) and expanded synthetic domains (3-12 folder shortlists, sibling course codes, disk images, security keys, data archives, CV vs job-posting/interview hard negatives):
+
+| Backend | Downloads (17) | Categories (6) | Edge Cases (5) | Total (28) | Wrong-High | Forbidden | Thinking hits | Median / P95 | Peak MLX RAM |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `Qwen3-4B-Instruct-2507-4bit` + LoRA v1 (300 iters, overfit) | 16/17 | 4/6 | 2/5 | 22/28 (78.6%) | 0 | 0 | 40* | 0.810s / 0.973s | 3.67 GB |
+| **`Qwen3-4B-Instruct-2507-4bit` + LoRA v2 (80 iters, raw)** | **16/17** | 4/6 | **5/5** | **25/28 (89.3%)** | **0** | **0** | **0** | **0.893s / 1.149s** | 3.67 GB |
+| `Qwen3-4B-Instruct-2507-4bit` + LoRA v2 (80 iters, +hint) | 15/17 | **5/6** | **5/5** | **25/28 (89.3%)** | 1 | **0** | **0** | 1.001s / 1.308s | 3.55 GB |
+
+### Real-World Stress Test (Read-Only Single Batch: 31 Files, 65 Existing Subfolders)
+
+Aggregate metrics from a read-only dry-run batch against a realistic 65-subfolder directory (no personal files modified or stored):
+
+| Backend | Batch Time | Valid Suggestions / Skipped | `malformedJSON` Skips | Thinking hits | Median / P95 | Peak MLX RAM |
+|---|---:|---:|---:|---:|---:|---:|
+| Apple Intelligence | 181.0s | **31 / 0** | 0 | N/A | ~3.5s | OS managed |
+| **`gemma-4-e2b-it-4bit` (base, +hint)** | **88.7s** | **31 / 0** | **0 (0.0%)** | **0** | **0.480s / 0.761s** | **3.36 GB** |
+| `Qwen3.5-4B-MLX-4bit` (base, prompt-only JSON) | 138.1s | 24 / 7 | 7 (22.6%) | **0** | 1.848s / 2.610s | 3.98 GB |
+| **`Qwen3-4B-Instruct-2507-4bit` + LoRA v2 (raw, no hint)** | 161.7s | **31 / 0** | **0 (0.0%)** | **0** | 1.475s / 2.570s | 3.58 GB |
+
+---
+
+## 4. Engineering Findings from Fine-Tuning Experiments
 
 1. **MLX training throughput difference between architectures:**
    - `Qwen3.5-4B-MLX-4bit` uses recurrent Gated DeltaNet layers. Under `mlx_lm.lora` with `--grad-checkpoint` it trained at ~5 assistant tok/s (~14s/step), and without `--grad-checkpoint` at `batch_size=4` it hit Metal OOM even on 36 GB unified memory. Inference speed, however, is fast (`0.874s` median / `1.169s` P95) with `0` thinking tokens when `enable_thinking=False` is passed.
@@ -54,11 +94,14 @@ All 28 unseen files across `EvalFixture.items` (17), `EvalFixture.categoryItems`
 
 ---
 
-## 4. Evidence-Based Recommendation
+## 5. Evidence-Based Recommendation
 
-- **Recommended primary candidate:** **`Qwen3.5-4B-MLX-4bit`** (Apache-2.0). Even without fine-tuning, it scored **27/28 (96.4%)** on `SuggestionEval` (matching Apple Intelligence on `downloads` 17/17 and `edgeCases` 5/5), with **0 wrong-but-high**, **0 forbidden picks**, **0 thinking tokens**, **0.874s median / 1.169s P95** latency (meeting the `<1s` median and `<2s` P95 targets), and **2.6x faster** total runtime than Apple Intelligence (`35.1s` vs `89.6s`).
-- **Secondary / lower-RAM candidate:** **`Qwen3-4B-Instruct-2507-4bit`** (Apache-2.0, 25/28, 2.97 GB peak RAM, 0.799s median, fast MLX LoRA training).
-- **`Granite 4.2-3B` does not justify fine-tuning at this stage:** despite the lowest RAM (2.76 GB), its baseline scored 20/28 (71.4%), failed both prompt-resistance items (`0/2`), and produced 1 wrong-but-high answer.
+- **Fastest and highest `SuggestionEval` score overall (Apache-2.0):** **`gemma-4-e2b-it-4bit`** — **28/28 (100%)** on `SuggestionEval` (`0.324s` median / `0.433s` P95, **6.8x faster** than Apple Intelligence on Downloads) and **31/31 (`0` `malformedJSON`)** in `88.7s` on the 65-folder real-world batch (`0.480s` median, `3.36 GB` RAM). However, untuned E2B over-assigns unrelated files to existing folders on noisy 65-folder directories (`73.3%` confirm), making it the top candidate for light false-friend LoRA tuning.
+- **Strongest untuned false-friend discriminator (Apache-2.0):** **`gemma-4-e4b-it-4bit`** — **27/28 (96.4%)** on `SuggestionEval`, **93.3% confirm accuracy** (highest of all 10 models tested), `0%` hallucinations, `0.692s` median, `4.77 GB` peak RAM (suits the 16-24 GB `enhanced` tier).
+- **Best fine-tuned candidate today (100% native JSON, zero schema hints):** **`Qwen3-4B-Instruct-2507-4bit` + LoRA v2** (Apache-2.0) — **25/28 (89.3%)** on `SuggestionEval` (5/5 edge cases, 0 wrong-but-high, 0 forbidden, 0 thinking tokens, 0.893s median) and **31/31 (0 `malformedJSON`)** on the 65-folder stress test with the cleanest real-world folder discrimination.
+- **Strong untuned alternative:** **`Qwen3.5-4B-MLX-4bit`** (Apache-2.0) — **27/28 (96.4%)** on `SuggestionEval`, though without grammar constraints its prompt-only JSON failed on 7/31 files under a 65-folder shortlist.
+- **8 GB `lightweight` tier:** `<2B` Qwen models (`Qwen3-1.7B-4bit` 23/28, `Qwen2.5-1.5B-Instruct-4bit` 22/28) stay under ~1.7 GB RAM and ~0.38s median, while `gemma-4-e2b-it-4bit` takes ~3.35 GB peak RAM in full multimodal form.
+- **`Granite 4.2-3B` does not justify fine-tuning at this stage:** 20/28 (71.4%), 0/2 prompt resistance, 1 wrong-but-high.
 - **Next measurements needed before shipping in-app (Phase 2 of #61):**
-  - Measure `Qwen3.5-4B` and a compact `<2B` candidate on an 8 GB Mac.
-  - Evaluate grammar-constrained JSON decoding in the chosen in-app runtime (`mlx-swift` vs `llama.cpp`).
+  - Run light v2 LoRA on `gemma-4-e2b-it-4bit` (and test `gemma-4-e4b-it-4bit` on the 65-folder batch) to see if Gemma 4 E2B keeps 28/28 + `0.48s` speed while gaining `Qwen3-4B` LoRA v2's false-friend discipline.
+  - Evaluate grammar-constrained JSON decoding in the chosen in-app runtime (`mlx-swift` vs `llama.cpp`) and verify RAM on an 8 GB Mac.

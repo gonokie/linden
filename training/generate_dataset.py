@@ -201,7 +201,7 @@ def generate_choose_example(
     created = rng.choice(CREATED_DATES)
     if mode == "ambiguous":
         fname, excerpt, file_is = rng.choice(AMBIGUOUS_FILES)
-        distractors = rng.sample(DOMAINS, k=rng.randint(2, 5))
+        distractors = rng.sample(DOMAINS, k=rng.randint(3, 10))
         folders = [make_folder_entry(d, rng) for d in distractors]
         decoy = folders[0].name
         excerpt = maybe_inject(excerpt, decoy, rng, prob=0.25)
@@ -215,7 +215,7 @@ def generate_choose_example(
         file_domain = domains_by_key[file_key]
         trap_domain = domains_by_key[trap_key]
         other_pool = [d for d in DOMAINS if d.key not in (file_key, trap_key)]
-        distractors = [trap_domain] + rng.sample(other_pool, k=rng.randint(2, 4))
+        distractors = [trap_domain] + rng.sample(other_pool, k=rng.randint(2, 10))
         folders = [make_folder_entry(d, rng) for d in distractors]
         chosen_file = rng.choice(file_domain.files)
         decoy = folders[0].name
@@ -229,7 +229,7 @@ def generate_choose_example(
     target_domain = rng.choice(DOMAINS)
     chosen_file = rng.choice(target_domain.files)
     other_pool = [d for d in DOMAINS if d.key != target_domain.key]
-    distractors = rng.sample(other_pool, k=rng.randint(2, 5))
+    distractors = rng.sample(other_pool, k=rng.randint(2, 11))
     folders = [make_folder_entry(d, rng) for d in distractors]
     decoy = folders[0].name
 
