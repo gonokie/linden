@@ -75,14 +75,14 @@ public enum ModelChoice: Codable, Hashable, Sendable {
 }
 
 /// Per-task readiness of an AI model (#85).
-public enum CapabilitySupport: String, Equatable, Sendable {
+public enum CapabilitySupport: String, Hashable, Sendable {
     case verified = "Verified"
     case untested = "Untested"
     case unavailable = "Unavailable"
 }
 
 /// What tasks a selected model is known to handle reliably (#85).
-public struct ModelCapabilityProfile: Equatable, Sendable {
+public struct ModelCapabilityProfile: Hashable, Sendable {
     public let folderSelection: CapabilitySupport
     public let newFolderNaming: CapabilitySupport
     public let documentUnderstanding: CapabilitySupport
