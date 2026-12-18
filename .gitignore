@@ -12,3 +12,10 @@ dist/
 *.certSigningRequest
 *.mobileprovision
 *.provisionprofile
+
+# Local model training artifacts: never commit generated data or weights
+training/data/
+training/adapters/
+training/output/
+training/.venv/
+training/**/__pycache__/

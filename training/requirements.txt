@@ -1,0 +1,2 @@
+# Python dependencies for local LoRA fine-tuning on Apple Silicon (not used by the Swift app).
+mlx-lm>=0.24.0,<1.0.0

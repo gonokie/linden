@@ -37,6 +37,13 @@ if hits=$(git grep -niE 'StoreKit|\bisPro\b|proFeature|licen[cs]eKey|paywall|tri
   fail "paid-feature code in Sources (every feature is free):"$'\n'"$hits"
 fi
 
+# Synthetic training prompts, DocumentKind list, and eval isolation stay in sync with Swift.
+if [[ -d training/tests ]]; then
+  if ! python3 -I -m unittest discover -s training/tests >/dev/null 2>&1; then
+    fail "training/tests failed (run: python3 -m unittest discover -s training/tests -v)"
+  fi
+fi
+
 # Commits are the maintainer's own: no co-author or AI attribution lines.
 if [[ $# -gt 0 ]]; then
   if hits=$(git log --format='%h %B' "$1" | grep -iE 'Co-Authored-By:|Generated with \[?Claude'); then
