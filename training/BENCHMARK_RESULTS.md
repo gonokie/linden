@@ -15,6 +15,8 @@
 | `mlx-community/gemma-4-e4b-it-4bit` | Apache-2.0 | **100.0%** | **0** | **75.0%** | **93.3%** | **100.0%** | **0.0%** | 0.691s / 0.987s | 4.87 GB |
 | `mlx-community/gemma-4-e2b-it-4bit` | Apache-2.0 | **100.0%** | **0** | 60.0% | 73.3% | **100.0%** | 3.3% | **0.354s / 0.472s** | 3.32 GB |
 | **`mlx-community/Qwen3.5-4B-MLX-4bit`** | Apache-2.0 | **100.0%** | **0** | **75.0%** | 80.0% | **100.0%** | **0.0%** | 0.804s / 0.958s | 3.35 GB |
+| `mlx-community/Ministral-3-3B-Instruct-2512-4bit` | Apache-2.0 | 97.8% | **0** | 45.0% | 60.0% | **100.0%** | **0.0%** | 0.710s / 1.119s | 2.71 GB |
+| `mlx-community/Qwen2.5-3B-Instruct-4bit` | Apache-2.0 | **100.0%** | **0** | 50.0% | 46.7% | **100.0%** | 6.7% | 0.663s / 1.022s | 2.58 GB |
 | **`mlx-community/Qwen3-4B-Instruct-2507-4bit`** | Apache-2.0 | **100.0%** | **0** | 65.0% | **86.7%** | **100.0%** | 3.3% | 0.753s / **0.905s** | 2.95 GB |
 | **`ibm-granite/granite-4.2-3b-q4-mlx`** | Apache-2.0 | 97.8% | 1 | 70.0% | 66.7% | 90.0% | **0.0%** | 0.744s / 1.035s | **2.75 GB** |
 | `mlx-community/Phi-4-mini-instruct-4bit` | MIT | 97.8% | 0 | 55.0% | 46.7% | 100.0% | 6.7% | 0.718s / 0.931s | 2.85 GB |
@@ -37,7 +39,10 @@ All 28 unseen files across `EvalFixture.items` (17), `EvalFixture.categoryItems`
 | **`gemma-4-e2b-it-4bit` (base)** | **17/17** | **6/6** | **5/5** | **28/28 (100%)** | **0** | **0** | **0** | **0.324s / 0.433s** | **16.5s** | 3.35 GB |
 | **`gemma-4-e4b-it-4bit` (base)** | 16/17 | **6/6** | **5/5** | 27/28 (96.4%) | **0** | **0** | **0** | 0.692s / 0.878s | 28.5s | 4.77 GB |
 | **`Qwen3.5-4B-MLX-4bit` (base)** | **17/17** | 5/6 | **5/5** | 27/28 (96.4%) | **0** | **0** | **0** | 0.874s / 1.169s | 35.1s | 3.35 GB |
-| **`Qwen3-4B-Instruct-2507-4bit` (base)** | 16/17 | 4/6 | **5/5** | 25/28 (89.3%) | **0** | **0** | **0** | **0.799s** / 1.059s | 36.7s | 2.97 GB |
+| **`Ministral-3-3B-Instruct-2512-4bit` (base)** | 16/17 | **6/6** | 4/5 | 26/28 (92.9%) | **0** | **0** | **0** | 0.718s / 0.896s | 29.8s | **2.64 GB** |
+| **`Qwen3-4B-Instruct-2507-4bit` (base)** | 16/17 | 4/6 | **5/5** | 25/28 (89.3%) | **0** | **0** | **0** | 0.799s / 1.059s | 36.7s | 2.97 GB |
+| `gemma-4-e2b-it-4bit` + LoRA v2 (80 iters, raw) | **17/17** | 4/6 | 3/5 | 24/28 (85.7%) | **0** | **0** | **0** | **0.439s / 0.792s** | **21.4s** | 3.37 GB |
+| `Qwen2.5-3B-Instruct-4bit` (base) | 16/17 | 4/6 | 2/5 | 22/28 (78.6%) | 1 | **0** | **0** | 0.641s / 0.845s | 33.9s | 2.42 GB |
 | `Qwen3-4B-Instruct-2507-4bit` + LoRA (300 iters) | 16/17 | 4/6 | 2/5 | 22/28 (78.6%) | **0** | **0** | 40* | 0.810s / **0.973s** | 34.6s | 3.67 GB |
 | `ibm-granite/granite-4.2-3b-q4-mlx` (base) | 15/17 | 3/6 | 2/5 | 20/28 (71.4%) | 1 | **0** | **0** | 0.820s / 1.032s | **30.0s** | **2.76 GB** |
 
@@ -75,7 +80,10 @@ Aggregate metrics from a read-only dry-run batch against a realistic 65-subfolde
 | Backend | Batch Time | Valid Suggestions / Skipped | `malformedJSON` Skips | Thinking hits | Median / P95 | Peak MLX RAM |
 |---|---:|---:|---:|---:|---:|---:|
 | Apple Intelligence | 181.0s | **31 / 0** | 0 | N/A | ~3.5s | OS managed |
-| **`gemma-4-e2b-it-4bit` (base, +hint)** | **88.7s** | **31 / 0** | **0 (0.0%)** | **0** | **0.480s / 0.761s** | **3.36 GB** |
+| **`gemma-4-e4b-it-4bit` (base, +hint)** | 122.6s | **31 / 0** | **0 (0.0%)** | **0** | **0.832s / 1.700s** | 4.89 GB |
+| **`Ministral-3-3B-Instruct-2512-4bit` (base, +hint)** | 130.0s | **31 / 0** | **0 (0.0%)** | **0** | 1.252s / 1.851s | **2.84 GB** |
+| **`gemma-4-e2b-it-4bit` (base, +hint)** | **88.7s** | **31 / 0** | **0 (0.0%)** | **0** | **0.480s / 0.761s** | 3.36 GB |
+| `gemma-4-e2b-it-4bit` + LoRA v2 (80 iters, raw) | 95.6s | 26 / 5 | 5 (16.1%) | **0** | **0.439s / 0.792s** | 3.37 GB |
 | `Qwen3.5-4B-MLX-4bit` (base, prompt-only JSON) | 138.1s | 24 / 7 | 7 (22.6%) | **0** | 1.848s / 2.610s | 3.98 GB |
 | **`Qwen3-4B-Instruct-2507-4bit` + LoRA v2 (raw, no hint)** | 161.7s | **31 / 0** | **0 (0.0%)** | **0** | 1.475s / 2.570s | 3.58 GB |
 
@@ -94,14 +102,11 @@ Aggregate metrics from a read-only dry-run batch against a realistic 65-subfolde
 
 ---
 
-## 5. Evidence-Based Recommendation
+## 5. Evidence-Based Tier Winners (Synced to `ModelProfile.swift`)
 
-- **Fastest and highest `SuggestionEval` score overall (Apache-2.0):** **`gemma-4-e2b-it-4bit`** — **28/28 (100%)** on `SuggestionEval` (`0.324s` median / `0.433s` P95, **6.8x faster** than Apple Intelligence on Downloads) and **31/31 (`0` `malformedJSON`)** in `88.7s` on the 65-folder real-world batch (`0.480s` median, `3.36 GB` RAM). However, untuned E2B over-assigns unrelated files to existing folders on noisy 65-folder directories (`73.3%` confirm), making it the top candidate for light false-friend LoRA tuning.
-- **Strongest untuned false-friend discriminator (Apache-2.0):** **`gemma-4-e4b-it-4bit`** — **27/28 (96.4%)** on `SuggestionEval`, **93.3% confirm accuracy** (highest of all 10 models tested), `0%` hallucinations, `0.692s` median, `4.77 GB` peak RAM (suits the 16-24 GB `enhanced` tier).
-- **Best fine-tuned candidate today (100% native JSON, zero schema hints):** **`Qwen3-4B-Instruct-2507-4bit` + LoRA v2** (Apache-2.0) — **25/28 (89.3%)** on `SuggestionEval` (5/5 edge cases, 0 wrong-but-high, 0 forbidden, 0 thinking tokens, 0.893s median) and **31/31 (0 `malformedJSON`)** on the 65-folder stress test with the cleanest real-world folder discrimination.
-- **Strong untuned alternative:** **`Qwen3.5-4B-MLX-4bit`** (Apache-2.0) — **27/28 (96.4%)** on `SuggestionEval`, though without grammar constraints its prompt-only JSON failed on 7/31 files under a 65-folder shortlist.
-- **8 GB `lightweight` tier:** `<2B` Qwen models (`Qwen3-1.7B-4bit` 23/28, `Qwen2.5-1.5B-Instruct-4bit` 22/28) stay under ~1.7 GB RAM and ~0.38s median, while `gemma-4-e2b-it-4bit` takes ~3.35 GB peak RAM in full multimodal form.
-- **`Granite 4.2-3B` does not justify fine-tuning at this stage:** 20/28 (71.4%), 0/2 prompt resistance, 1 wrong-but-high.
-- **Next measurements needed before shipping in-app (Phase 2 of #61):**
-  - Run light v2 LoRA on `gemma-4-e2b-it-4bit` (and test `gemma-4-e4b-it-4bit` on the 65-folder batch) to see if Gemma 4 E2B keeps 28/28 + `0.48s` speed while gaining `Qwen3-4B` LoRA v2's false-friend discipline.
-  - Evaluate grammar-constrained JSON decoding in the chosen in-app runtime (`mlx-swift` vs `llama.cpp`) and verify RAM on an 8 GB Mac.
+- **`enhanced` (20-31 GB Macs): `mlx-community/gemma-4-e4b-it-4bit`** (Apache-2.0, `benchmarked`) — **27/28 (96.4%)** on `SuggestionEval`, **93.3% confirm accuracy** (highest of all 12 models), `0` wrong-but-high, `0` forbidden, `0` thinking tokens, **31/31 (`0` skips)** in **122.6s** on the 65-folder real-world batch (`0.832s` median / `1.700s` P95, `4.89 GB` peak RAM).
+- **`balanced` (12-19 GB Macs): `mlx-community/Ministral-3-3B-Instruct-2512-4bit`** (Apache-2.0, `benchmarked`) — **26/28 (92.9%)** on `SuggestionEval` (`6/6` categories, `0` wrong-but-high, `0` forbidden, `0` thinking tokens), **31/31 (`0` skips)** in **130.0s** on the 65-folder stress test (`1.252s` median / `1.851s` P95), and only **`2.64-2.84 GB`** peak RAM (2 GB leaner than Gemma 4 E4B).
+- **`lightweight` (<12 GB / 8 GB Macs): `mlx-community/Qwen2.5-1.5B-Instruct-4bit`** (Apache-2.0, `experimental`) — **`1.70 GB`** peak RAM, **`0.379s`** median, `0` forbidden picks (`22/28`), pending further broad-category LoRA tuning or 8 GB Mac validation. (`gemma-4-e2b-it-4bit` hit `28/28` in `0.324s`, but takes `3.35 GB` RAM in multimodal form.)
+- **`advanced` (32+ GB Macs): `lmstudio-community/gemma-4-E4B-it-MLX-8bit`** (Apache-2.0, `experimental` until separately benchmarked).
+- **Best pure raw-JSON fine-tune (no schema hints):** `Qwen3-4B-Instruct-2507-4bit` + LoRA v2 (`25/28`, `31/31` raw JSON on 65 folders).
+- **`Granite 4.2-3B` does not justify fine-tuning at this stage:** `20/28` (71.4%), `0/2` prompt resistance, `1` wrong-but-high.
