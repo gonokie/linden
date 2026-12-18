@@ -15,6 +15,8 @@ struct SettingsView: View {
     @State private var detectedModels: [LocalModelInfo] = []
     @State private var isDetecting = false
     @State private var detectError: String?
+    @State private var downloadManager = ModelDownloadManager()
+    @State private var downloadError: String?
 
     private enum BackendTab: Hashable {
         case appleIntelligence
@@ -51,8 +53,11 @@ struct SettingsView: View {
             hardwareProfilesSection
         }
         .formStyle(.grouped)
-        .frame(width: 540, height: 580)
-        .onAppear(perform: syncFromModel)
+        .frame(width: 540, height: 600)
+        .onAppear {
+            syncFromModel()
+            downloadManager.refreshInstalledStates(profileIDs: HardwareModelSelector.catalog.map(\.id))
+        }
     }
 
     private var appleIntelligenceSection: some View {
@@ -160,8 +165,23 @@ struct SettingsView: View {
                     profile: profile,
                     compatibility: HardwareModelSelector.compatibility(of: profile,
                                                                        physicalMemoryGB: memoryGB,
-                                                                       pressure: pressure)
+                                                                       pressure: pressure),
+                    downloadState: downloadManager.state(for: profile.id),
+                    onPause: { downloadManager.pause(profileID: profile.id) },
+                    onDelete: {
+                        do {
+                            try downloadManager.delete(profileID: profile.id)
+                            downloadError = nil
+                        } catch {
+                            downloadError = error.localizedDescription
+                        }
+                    }
                 )
+            }
+            if let downloadError {
+                Label(downloadError, systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.red)
             }
             Text("Optional models are never bundled or downloaded without your choice. "
                  + "Recommendations reflect your Mac's memory and current pressure, not hard locks.")
@@ -235,6 +255,9 @@ private struct CapabilityRow: View {
 private struct ModelProfileRow: View {
     let profile: ModelProfile
     let compatibility: MemoryCompatibility
+    let downloadState: ModelDownloadState
+    let onPause: () -> Void
+    let onDelete: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -258,6 +281,7 @@ private struct ModelProfileRow: View {
                  + "Docs \(profile.capabilities.documentUnderstanding.rawValue)")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
+            downloadStatusView
             if case .warning(let message) = compatibility {
                 Label(message, systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)
@@ -265,6 +289,44 @@ private struct ModelProfileRow: View {
             }
         }
         .padding(.vertical, 2)
+    }
+
+    @ViewBuilder
+    private var downloadStatusView: some View {
+        switch downloadState {
+        case .notInstalled:
+            EmptyView()
+        case .downloading(let progress, let written, let total):
+            HStack {
+                ProgressView(value: progress)
+                Text("\(written / 1_048_576)/\(max(1, total / 1_048_576)) MB")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                Button("Pause", action: onPause)
+                    .buttonStyle(.borderless)
+            }
+        case .paused(let progress):
+            Text("Paused at \(Int(progress * 100))%")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        case .verifying:
+            Label("Verifying signature & SHA-256…", systemImage: "checkmark.shield")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        case .installed(let dir):
+            HStack {
+                Label("Installed (\(dir.lastPathComponent))", systemImage: "checkmark.circle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.green)
+                Spacer()
+                Button("Delete", role: .destructive, action: onDelete)
+                    .buttonStyle(.borderless)
+            }
+        case .failed(let message):
+            Label(message, systemImage: "xmark.octagon.fill")
+                .font(.caption)
+                .foregroundStyle(.red)
+        }
     }
 
     private var statusColor: Color {
