@@ -4,6 +4,7 @@
 
 import Foundation
 import LindenCore
+import MLX
 import MLXGuidedGeneration
 import MLXHuggingFace
 import MLXLLM
@@ -77,10 +78,33 @@ struct MLXModelSuggester: FolderSuggester, Sendable {
     }
 }
 
+/// Tokenizer-derived state reused across requests: the grammar vocabulary and
+/// the logit biases that keep models from padding JSON with endless
+/// whitespace or running out of tokens before closing it.
+private struct GuidanceTables: @unchecked Sendable {
+    let grammarTokenizer: GrammarTokenizer
+    let closingBias: MLXArray
+    let whitespaceBias: MLXArray
+    let whitespaceTokenIDs: Set<Int>
+
+    init(tokenizer: any MLXLMCommon.Tokenizer) throws {
+        let vocab = TokenizerVocabExtractor.extractForGrammar(from: tokenizer)
+        grammarTokenizer = try GrammarTokenizer(
+            vocab: vocab.vocab,
+            vocabType: vocab.vocabType,
+            eosTokenId: Int32(tokenizer.eosTokenId ?? 0)
+        )
+        closingBias = ClosingTokenBias.compute(tokenizer: tokenizer, eosTokenId: tokenizer.eosTokenId)
+        (whitespaceBias, whitespaceTokenIDs) = WhitespaceTokenBias.compute(tokenizer: tokenizer)
+    }
+}
+
 private actor ModelHolder {
+    private static let maxTokens = 200
+
     private let modelDirectory: URL
     private var cachedContainer: ModelContainer?
-    private var cachedGrammarTokenizer: GrammarTokenizer?
+    private var cachedTables: GuidanceTables?
 
     init(modelDirectory: URL) {
         self.modelDirectory = modelDirectory
@@ -88,26 +112,19 @@ private actor ModelHolder {
 
     func runGuided(system: String, user: String, jsonSchema: String) async throws -> String {
         let container = try await loadContainerIfNeeded()
-        let existingGrammarTokenizer = cachedGrammarTokenizer
-        let (output, grammarTokenizer) = try await container.perform { context -> (String, GrammarTokenizer) in
+        let existingTables = cachedTables
+        let (output, tables) = try await container.perform { context -> (String, GuidanceTables) in
             let tokenizer = context.tokenizer
-            let grammarTok: GrammarTokenizer
-            if let existing = existingGrammarTokenizer {
-                grammarTok = existing
-            } else {
-                let vocab = TokenizerVocabExtractor.extractForGrammar(from: tokenizer)
-                grammarTok = try GrammarTokenizer(
-                    vocab: vocab.vocab,
-                    vocabType: vocab.vocabType,
-                    eosTokenId: Int32(tokenizer.eosTokenId ?? 0)
-                )
-            }
+            let tables = try existingTables ?? GuidanceTables(tokenizer: tokenizer)
             let constraint = try GrammarConstraint(
-                tokenizer: grammarTok,
+                tokenizer: tables.grammarTokenizer,
                 jsonSchema: jsonSchema,
                 fastForward: true,
                 hostTokenizer: tokenizer
             )
+            // Same reserve sizing as mlx-swift-lm's own guided responses: nudge
+            // toward closing the JSON in the last quarter, force it near the end.
+            let structuralReserve = CompletionReserve.estimate(schemaJSON: jsonSchema, tokenizer: tokenizer)
             let userInput = UserInput(
                 chat: [.system(system), .user(user)],
                 additionalContext: ["enable_thinking": false]
@@ -118,15 +135,20 @@ private actor ModelHolder {
                 input: lmInput,
                 context: context,
                 constraint: constraint,
-                maxTokens: 200,
-                vocabSize: grammarTok.vocabSize
+                maxTokens: Self.maxTokens,
+                vocabSize: tables.grammarTokenizer.vocabSize,
+                completionReserve: max(structuralReserve * 3, Self.maxTokens / 4),
+                hardReserve: structuralReserve * 8,
+                closingBias: tables.closingBias,
+                whitespaceBias: tables.whitespaceBias,
+                whitespaceTokenIDs: tables.whitespaceTokenIDs
             ) { delta in
                 collected += delta
                 return true
             }
-            return (collected, grammarTok)
+            return (collected, tables)
         }
-        cachedGrammarTokenizer = grammarTokenizer
+        cachedTables = tables
         return output
     }
 

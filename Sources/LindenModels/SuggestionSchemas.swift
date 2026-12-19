@@ -64,8 +64,27 @@ enum SuggestionSchemas {
         ]
     }
 
+    /// Serializes a top-level object schema with its `properties` in `required`
+    /// order. Grammar-constrained decoding emits fields in the order the schema
+    /// lists them, and each schema is written so the model describes the file
+    /// before it decides; sorted keys would make it decide first.
     static func jsonString(for schema: [String: Any]) throws -> String {
-        let data = try JSONSerialization.data(withJSONObject: schema, options: [.sortedKeys])
+        let required = schema["required"] as? [String] ?? []
+        let members = try schema.keys.sorted().map { key in
+            let value = schema[key] ?? NSNull()
+            guard key == "properties", let properties = value as? [String: Any] else {
+                return try "\(fragment(key)):\(fragment(value))"
+            }
+            let order = required.filter { properties[$0] != nil }
+                + properties.keys.sorted().filter { !required.contains($0) }
+            let fields = try order.map { try "\(fragment($0)):\(fragment(properties[$0] ?? NSNull()))" }
+            return "\(try fragment(key)):{\(fields.joined(separator: ","))}"
+        }
+        return "{\(members.joined(separator: ","))}"
+    }
+
+    private static func fragment(_ value: Any) throws -> String {
+        let data = try JSONSerialization.data(withJSONObject: value, options: [.sortedKeys, .fragmentsAllowed])
         guard let text = String(data: data, encoding: .utf8) else {
             throw LocalModelClientError.malformedJSON
         }
