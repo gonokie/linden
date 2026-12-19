@@ -158,7 +158,7 @@ struct RuleRow: View {
             }
             .opacity(rule.isEnabled ? 1 : 0.5)
             Spacer()
-            Toggle(rule.isEnabled ? "On" : "Off", isOn: Binding(get: { rule.isEnabled }, set: onToggle))
+            Toggle(rule.isEnabled ? "On" : "Off", isOn: Binding(get: { rule.isEnabled }, set: { onToggle($0) }))
                 .toggleStyle(.switch)
                 .controlSize(.mini)
                 .labelsHidden()
