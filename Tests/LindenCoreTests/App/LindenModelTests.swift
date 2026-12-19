@@ -35,6 +35,30 @@ struct LindenModelTests {
         #expect(model.lastError != nil)
     }
 
+    @Test("Dropping several items adds each new folder once and explains everything it skipped")
+    func addDroppedFolders() throws {
+        let model = makeModel()
+        let second = fixture.outside.appendingPathComponent("Second", isDirectory: true)
+        try FileManager.default.createDirectory(at: second, withIntermediateDirectories: true)
+        let file = try fixture.write("notes.txt", in: fixture.outside)
+
+        let added = model.addFolders([fixture.root, file, second, fixture.root])
+        #expect(added == model.folders.map(\.id))
+        #expect(model.folders.map(\.url.lastPathComponent) == [fixture.root.lastPathComponent, "Second"])
+        #expect(model.lastError?.contains("notes.txt is not a folder.") == true)
+        #expect(model.lastError?.contains("already watching") == true)
+    }
+
+    @Test("A folder counts as watched however its path is written")
+    func watchedFolderMatching() throws {
+        let model = makeModel()
+        #expect(!model.isWatching(folderAt: fixture.root))
+        model.addFolder(fixture.root)
+        #expect(model.isWatching(folderAt: fixture.root))
+        #expect(model.isWatching(folderAt: fixture.root.appendingPathComponent("../\(fixture.root.lastPathComponent)")))
+        #expect(!model.isWatching(folderAt: fixture.outside))
+    }
+
     @Test("Saved folders are loaded on start")
     func loadsSaved() throws {
         try ConfigStore(url: configURL).save(AppConfig(folders: [WatchedFolder(url: fixture.root, rules: fixture.rules)]))

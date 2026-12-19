@@ -14,7 +14,7 @@ enum SidebarSelection: Hashable {
 
 struct MainView: View {
     @Bindable var model: LindenModel
-    @State private var selection: SidebarSelection? = .activity
+    @State private var selection: SidebarSelection?
     @State private var choosingFolder = false
 
     var body: some View {
@@ -83,6 +83,11 @@ struct MainView: View {
                     .tag(SidebarSelection.suggestions)
             }
         }
+        .dropDestination(for: URL.self) { urls, _ in
+            let added = model.addFolders(urls)
+            if let first = added.first { selection = .folder(first) }
+            return !added.isEmpty
+        }
         .navigationSplitViewColumnWidth(min: 200, ideal: 230)
         .safeAreaInset(edge: .bottom) { watchingStatus }
     }
@@ -112,12 +117,50 @@ struct MainView: View {
                 FolderDetailView(model: model, folder: folder)
                     .id(folder.id)
             } else {
-                ContentUnavailableView("No folder selected", systemImage: "folder")
+                welcome
             }
         case .suggestions:
             SuggestionsView(model: model)
-        case .activity, nil:
+        case .activity:
             ActivityView(model: model)
+        case nil:
+            if model.folders.isEmpty { welcome } else { ActivityView(model: model) }
+        }
+    }
+
+    private var welcome: some View {
+        WelcomeView(model: model,
+                    onAdded: { selection = .folder($0) },
+                    onChooseFolder: { choosingFolder = true })
+    }
+}
+
+/// First run, or no folders left: what Linden does and how to start.
+struct WelcomeView: View {
+    let model: LindenModel
+    let onAdded: (WatchedFolder.ID) -> Void
+    let onChooseFolder: () -> Void
+
+    private var downloads: URL? {
+        FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+    }
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("Welcome to Linden", systemImage: "tree")
+        } description: {
+            Text("Pick a folder to keep tidy, such as Downloads. Add rules for where files go, "
+                 + "and Linden can suggest a place for the rest. Nothing moves without a rule or your approval.")
+            Text("You can also drag a folder from Finder onto the sidebar.")
+                .font(.caption)
+        } actions: {
+            if let downloads, !model.isWatching(folderAt: downloads) {
+                Button("Watch Downloads") {
+                    if let added = model.addFolders([downloads]).first { onAdded(added) }
+                }
+                .buttonStyle(.borderedProminent)
+            }
+            Button("Choose Folder…", action: onChooseFolder)
         }
     }
 }
