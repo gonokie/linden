@@ -62,10 +62,17 @@ private final class PreferLowTokensModel: Module, LanguageModel {
     }
 }
 
+/// Whether the address sanitizer's runtime is loaded into this test run.
+private let addressSanitizerIsActive = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "__asan_init") != nil
+
 /// MLX needs its GPU shaders even to make an array; without them (a plain
 /// SwiftPM build) these tests are skipped rather than stopping the run.
+/// They're also skipped under the address sanitizer: xgrammar, vendored in
+/// mlx-swift-lm 3.33.0, reads a queue element after popping it
+/// (GrammarFSMHasherImpl::HashFsm), which ASan stops on. Upstream xgrammar has
+/// fixed it; the normal, coverage and thread-sanitizer runs still cover this.
 @Suite("Guided generation setup: grammar, whitespace suppression, and completion reserves",
-       .enabled(if: MLXRuntime.prepared == .available))
+       .enabled(if: MLXRuntime.prepared == .available && !addressSanitizerIsActive))
 struct GuidanceTablesTests {
     private let tokenizer = CharacterTokenizer()
 
