@@ -32,11 +32,11 @@ struct LocalServerSuggester: FolderSuggester, Sendable {
     func chooseExisting(for file: FileSample, among folders: [FolderProfile]) async throws -> FolderChoice {
         let offered = folders.filter { $0.name != SuggestionPrompts.noneOfThese }
         let names = offered.map(\.name)
-        let schema = Self.choiceSchema(names)
+        let schema = SuggestionSchemas.choiceSchema(names)
         let prompt = SuggestionPrompts.prompt(for: file, existingFolders: offered)
         let raw = try await ask(system: SuggestionPrompts.chooseInstructions, user: prompt,
                                 schemaName: "Choice", schema: schema)
-        let answer: ChoiceJSON = try Self.decodeJSON(raw)
+        let answer: SuggestionSchemas.ChoiceJSON = try SuggestionSchemas.decodeJSON(raw)
         return FolderChoice(folder: names.contains(answer.folder) ? answer.folder : nil,
                             fileIs: answer.fileIs,
                             kind: answer.kind.flatMap(DocumentKind.init(rawValue:)))
@@ -45,16 +45,16 @@ struct LocalServerSuggester: FolderSuggester, Sendable {
     func confirm(_ file: FileSample, belongsIn folder: FolderProfile) async throws -> Bool? {
         let prompt = SuggestionPrompts.confirmPrompt(for: file, folder: folder)
         let raw = try await ask(system: SuggestionPrompts.confirmInstructions, user: prompt,
-                                schemaName: "Verdict", schema: Self.verdictSchema)
-        let answer: VerdictJSON = try Self.decodeJSON(raw)
+                                schemaName: "Verdict", schema: SuggestionSchemas.verdictSchema)
+        let answer: SuggestionSchemas.VerdictJSON = try SuggestionSchemas.decodeJSON(raw)
         return answer.fit == "fitsTheFolder"
     }
 
     func proposeNewFolder(for file: FileSample, existingFolders: [FolderProfile]) async throws -> FolderProposal {
         let prompt = SuggestionPrompts.prompt(for: file, existingFolders: existingFolders)
         let raw = try await ask(system: SuggestionPrompts.newFolderInstructions, user: prompt,
-                                schemaName: "NewFolderAnswer", schema: Self.newFolderSchema)
-        let answer: NewFolderJSON = try Self.decodeJSON(raw)
+                                schemaName: "NewFolderAnswer", schema: SuggestionSchemas.newFolderSchema)
+        let answer: SuggestionSchemas.NewFolderJSON = try SuggestionSchemas.decodeJSON(raw)
         let confidence = SuggestionConfidence(rawValue: answer.confidence.lowercased()) ?? .low
         return FolderProposal(folder: answer.folder, confidence: confidence, reason: answer.reason)
     }
@@ -102,70 +102,16 @@ struct LocalServerSuggester: FolderSuggester, Sendable {
             return content
         }
     }
-
-    static func decodeJSON<T: Decodable>(_ text: String) throws -> T {
-        let cleaned = stripCodeFence(text)
-        guard let data = cleaned.data(using: .utf8),
-              let decoded = try? JSONDecoder().decode(T.self, from: data) else {
-            throw LocalModelClientError.malformedJSON
-        }
-        return decoded
-    }
-
-    private static func stripCodeFence(_ text: String) -> String {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.hasPrefix("```") else { return trimmed }
-        var lines = trimmed.components(separatedBy: .newlines)
-        if !lines.isEmpty { lines.removeFirst() }
-        if lines.last?.trimmingCharacters(in: .whitespaces) == "```" { lines.removeLast() }
-        return lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private static func choiceSchema(_ names: [String]) -> [String: Any] {
-        [
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["fileIs", "kind", "folder"],
-            "properties": [
-                "fileIs": ["type": "string", "description": "In a few words, what this file is"],
-                "kind": ["type": "string", "enum": DocumentKind.allCases.map(\.rawValue)],
-                "folder": ["type": "string", "enum": names + [SuggestionPrompts.noneOfThese]],
-            ],
-        ]
-    }
-
-    private static var verdictSchema: [String: Any] {
-        [
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["folderTopic", "fileTopic", "fit"],
-            "properties": [
-                "folderTopic": ["type": "string"],
-                "fileTopic": ["type": "string"],
-                "fit": ["type": "string", "enum": ["fitsTheFolder", "belongsSomewhereElse"]],
-            ],
-        ]
-    }
-
-    private static var newFolderSchema: [String: Any] {
-        [
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["fileIs", "folder", "confidence", "reason"],
-            "properties": [
-                "fileIs": ["type": "string"],
-                "folder": ["type": "string"],
-                "confidence": ["type": "string", "enum": ["low", "medium", "high"]],
-                "reason": ["type": "string"],
-            ],
-        ]
-    }
 }
 
 /// Resolves a `ModelChoice` into a live `FolderSuggester` without ever
 /// silently switching to a different model.
 public enum ModelFactory {
     public static func resolve(_ choice: ModelChoice) -> ResolvedModel {
+        resolve(choice, modelsDirectory: ModelDownloadManager.defaultModelsDirectory())
+    }
+
+    static func resolve(_ choice: ModelChoice, modelsDirectory: URL) -> ResolvedModel {
         switch choice {
         case .appleIntelligence:
             switch AppleIntelligenceSuggester.availability {
@@ -187,24 +133,22 @@ public enum ModelFactory {
             } catch {
                 return ResolvedModel(suggester: nil, unavailableReason: error.localizedDescription, profile: .unavailable)
             }
+        case .lindenModel(let profileID):
+            guard let profile = HardwareModelSelector.catalog.first(where: { $0.id == profileID }) else {
+                return ResolvedModel(suggester: nil,
+                                     unavailableReason: "Unknown Linden model profile: \(profileID).",
+                                     profile: .unavailable)
+            }
+            guard let directory = ModelDownloadManager.verifiedDirectory(for: profileID, in: modelsDirectory) else {
+                return ResolvedModel(suggester: nil,
+                                     unavailableReason: "Download \(profile.displayName) in Settings before using it.",
+                                     profile: .unavailable)
+            }
+            return ResolvedModel(suggester: MLXModelSuggester(modelDirectory: directory),
+                                 unavailableReason: nil,
+                                 profile: profile.capabilities)
         }
     }
-}
-
-private struct ChoiceJSON: Decodable {
-    let fileIs: String
-    let kind: String?
-    let folder: String
-}
-
-private struct VerdictJSON: Decodable {
-    let fit: String
-}
-
-private struct NewFolderJSON: Decodable {
-    let folder: String
-    let confidence: String
-    let reason: String
 }
 
 private struct OllamaChatResponse: Decodable {

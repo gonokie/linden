@@ -11,6 +11,7 @@ import Foundation
 final class LoopbackTestServer: @unchecked Sendable {
     struct Request: Sendable {
         let path: String
+        let headers: [String: String]
         let body: Data
     }
 
@@ -136,10 +137,19 @@ final class LoopbackTestServer: @unchecked Sendable {
         }
         guard let range = headerEnd else { return nil }
         let headerText = String(data: buffer[..<range.lowerBound], encoding: .utf8) ?? ""
-        let firstLine = headerText.components(separatedBy: "\r\n").first ?? ""
+        let headerLines = headerText.components(separatedBy: "\r\n")
+        let firstLine = headerLines.first ?? ""
         let parts = firstLine.split(separator: " ")
         guard parts.count >= 2 else { return nil }
+        var headers: [String: String] = [:]
+        for line in headerLines.dropFirst() {
+            if let colon = line.firstIndex(of: ":") {
+                let key = line[..<colon].trimmingCharacters(in: .whitespaces).lowercased()
+                let value = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+                headers[key] = value
+            }
+        }
         let body = Data(buffer[range.upperBound..<min(buffer.count, range.upperBound + contentLength)])
-        return Request(path: String(parts[1]), body: body)
+        return Request(path: String(parts[1]), headers: headers, body: body)
     }
 }
