@@ -28,22 +28,27 @@ struct ModelManifest: Codable, Equatable, Hashable, Sendable {
 
     /// Deterministic UTF-8 JSON bytes covered by the Ed25519 signature.
     func canonicalSigningData() throws -> Data {
-        let payload = SigningPayload(profileID: profileID,
-                                     modelID: modelID,
-                                     releaseTag: releaseTag,
-                                     baseURL: baseURL,
-                                     artifacts: artifacts)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        return try encoder.encode(payload)
+        return try encoder.encode(SigningPayload(manifest: self))
+    }
+}
+
+/// Every manifest field except the signature itself.
+private struct SigningPayload: Encodable {
+    let manifest: ModelManifest
+
+    private enum CodingKeys: String, CodingKey {
+        case profileID, modelID, releaseTag, baseURL, artifacts
     }
 
-    private struct SigningPayload: Encodable {
-        let profileID: String
-        let modelID: String
-        let releaseTag: String
-        let baseURL: String
-        let artifacts: [ModelArtifact]
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(manifest.profileID, forKey: .profileID)
+        try container.encode(manifest.modelID, forKey: .modelID)
+        try container.encode(manifest.releaseTag, forKey: .releaseTag)
+        try container.encode(manifest.baseURL, forKey: .baseURL)
+        try container.encode(manifest.artifacts, forKey: .artifacts)
     }
 }
 

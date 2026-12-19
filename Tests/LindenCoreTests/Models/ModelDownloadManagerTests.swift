@@ -5,7 +5,6 @@
 import CryptoKit
 import Foundation
 import Testing
-@testable import LindenCore
 @testable import LindenModels
 
 @Suite("ModelManifest and ModelDownloadManager: signed, checksum-verified downloads")
