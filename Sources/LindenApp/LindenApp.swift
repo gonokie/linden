@@ -87,11 +87,20 @@ struct MenuBarContent: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
+        if let model {
+            Text(model.statusSummary)
+            Divider()
+        }
         Button("Open Linden") {
             openWindow(id: "main")
             NSApp.activate()
         }
         if let model {
+            Button(model.waitingSuggestionCount > 0 ? "Review Suggestions…" : "Suggestions…") {
+                openWindow(id: "main")
+                NSApp.activate()
+                NotificationCenter.default.post(name: .lindenShowSuggestions, object: nil)
+            }
             Button(model.isWatching ? "Pause Watching" : "Resume Watching") {
                 model.isWatching ? model.stopWatching() : model.startWatching()
             }
