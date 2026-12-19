@@ -35,6 +35,18 @@ struct LindenModelTests {
         #expect(model.lastError != nil)
     }
 
+    @Test("A file to look at is found if it's still there, and explained if it isn't")
+    func locateFile() throws {
+        let model = makeModel()
+        let file = try fixture.write("ticket.pdf")
+        #expect(model.locate(file) == file)
+        #expect(model.lastError == nil)
+
+        try FileManager.default.removeItem(at: file)
+        #expect(model.locate(file) == nil)
+        #expect(model.lastError == "ticket.pdf is no longer where Linden found it. It may have been moved or deleted.")
+    }
+
     @Test("Saved folders are loaded on start")
     func loadsSaved() throws {
         try ConfigStore(url: configURL).save(AppConfig(folders: [WatchedFolder(url: fixture.root, rules: fixture.rules)]))
