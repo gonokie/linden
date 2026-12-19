@@ -62,7 +62,10 @@ private final class PreferLowTokensModel: Module, LanguageModel {
     }
 }
 
-@Suite("Guided generation setup: grammar, whitespace suppression, and completion reserves")
+/// MLX needs its GPU shaders even to make an array; without them (a plain
+/// SwiftPM build) these tests are skipped rather than stopping the run.
+@Suite("Guided generation setup: grammar, whitespace suppression, and completion reserves",
+       .enabled(if: MLXRuntime.prepared == .available))
 struct GuidanceTablesTests {
     private let tokenizer = CharacterTokenizer()
 
