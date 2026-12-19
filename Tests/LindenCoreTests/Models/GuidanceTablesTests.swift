@@ -71,6 +71,7 @@ private let addressSanitizerIsActive = dlsym(UnsafeMutableRawPointer(bitPattern:
 /// mlx-swift-lm 3.33.0, reads a queue element after popping it
 /// (GrammarFSMHasherImpl::HashFsm), which ASan stops on. Upstream xgrammar has
 /// fixed it; the normal, coverage and thread-sanitizer runs still cover this.
+/// Remove once mlx-swift-lm ships the fix: #124.
 @Suite("Guided generation setup: grammar, whitespace suppression, and completion reserves",
        .enabled(if: MLXRuntime.prepared == .available && !addressSanitizerIsActive))
 struct GuidanceTablesTests {
