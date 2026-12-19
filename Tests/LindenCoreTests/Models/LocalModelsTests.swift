@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import Foundation
+import Synchronization
 import Testing
 @testable import LindenCore
 @testable import LindenModels
@@ -147,6 +148,53 @@ struct LocalModelsTests {
         let result = try await SuggestionEngine(suggester: suggester).suggest(root: fixture.root, rules: [])
         #expect(result.suggestions.isEmpty)
         #expect(result.problems.count == 1)
+    }
+
+    @Test("Both local servers receive schemas in answer order", arguments: [LocalServerKind.ollama, .openAICompatible])
+    func localServersReceiveOrderedSchemas(kind: LocalServerKind) async throws {
+        let bodies = Mutex<[String]>([])
+        let server = try LoopbackTestServer { request in
+            let text = String(data: request.body, encoding: .utf8) ?? ""
+            bodies.withLock { $0.append(text) }
+            let reply: String
+            if text.contains("Does this file belong in that folder") {
+                reply = #"{"folderTopic":"trips","fileTopic":"boarding pass","fit":"fitsTheFolder"}"#
+            } else if text.contains("You name a new folder") {
+                reply = #"{"fileIs":"boarding pass","folder":"Trips","confidence":"high","reason":"Flight"}"#
+            } else {
+                reply = #"{"fileIs":"boarding pass","kind":"ticket, boarding pass or booking","folder":"Travel"}"#
+            }
+            return kind == .ollama
+                ? .json(["message": ["content": reply]])
+                : .json(["choices": [["message": ["content": reply]]]])
+        }
+        defer { server.stop() }
+        let suggester = try LocalServerSuggester(
+            config: LocalModelConfig(serverKind: kind, baseURL: server.baseURL, modelName: "m"),
+            client: LocalModelClient(timeout: 5))
+
+        _ = try await suggester.chooseExisting(for: sample, among: [travel])
+        _ = try await suggester.confirm(sample, belongsIn: travel)
+        _ = try await suggester.proposeNewFolder(for: sample, existingFolders: [])
+
+        let sent = bodies.withLock { $0 }
+        #expect(sent.count == 3)
+        for (body, order) in zip(sent, [SchemaOrder.choice, SchemaOrder.verdict, SchemaOrder.newFolder]) {
+            #expect(SchemaOrder.lists(order, inOrderIn: body), "\(order) in \(body)")
+            #expect((try? JSONSerialization.jsonObject(with: Data(body.utf8))) != nil)
+        }
+    }
+
+    @Test("A request body refuses a placeholder that is missing or also appears in file text")
+    func requestBodyRefusesAmbiguousPlaceholder() throws {
+        let schema = SuggestionSchemas.verdictSchema
+        #expect(throws: LocalModelClientError.malformedJSON) {
+            _ = try SuggestionSchemas.requestBody(["format": "none"], schema: schema)
+        }
+        #expect(throws: LocalModelClientError.malformedJSON) {
+            let echo = SuggestionSchemas.schemaPlaceholder
+            _ = try SuggestionSchemas.requestBody(["format": echo, "messages": [["content": echo]]], schema: schema)
+        }
     }
 
     @Test("ModelFactory validates local configs without silently falling back to Apple Intelligence")
