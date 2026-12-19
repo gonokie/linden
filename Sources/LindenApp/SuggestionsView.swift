@@ -3,11 +3,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import LindenCore
+import QuickLook
 import SwiftUI
 
 struct SuggestionsView: View {
     let model: LindenModel
     @State private var folderID: WatchedFolder.ID?
+    @State private var quickLook: URL?
 
     var body: some View {
         Group {
@@ -63,8 +65,10 @@ struct SuggestionsView: View {
                     Section {
                         ForEach(suggestions) { suggestion in
                             SuggestionRow(suggestion: suggestion,
+                                          onQuickLook: { quickLook = model.locate(suggestion.source) },
                                           onApprove: { Task { await model.approve([suggestion.id], in: folderID) } },
                                           onDismiss: { model.dismiss(suggestion.id, in: folderID) })
+                                .fileActions(for: suggestion.source, model: model, quickLook: $quickLook)
                         }
                     } header: {
                         HStack {
@@ -90,11 +94,13 @@ struct SuggestionsView: View {
             }
         }
         .formStyle(.grouped)
+        .quickLookPreview($quickLook)
     }
 }
 
 struct SuggestionRow: View {
     let suggestion: Suggestion
+    let onQuickLook: () -> Void
     let onApprove: () -> Void
     let onDismiss: () -> Void
 
@@ -113,6 +119,10 @@ struct SuggestionRow: View {
                 }
             }
             Spacer()
+            Button("Quick Look", systemImage: "eye", action: onQuickLook)
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+                .help("Look at this file before deciding")
             Button("Dismiss", action: onDismiss)
             Button("Approve", action: onApprove).buttonStyle(.borderedProminent)
         }
