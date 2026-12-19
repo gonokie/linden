@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import LindenCore
+import QuickLook
 import SwiftUI
 
 struct FolderDetailView: View {
@@ -14,6 +15,7 @@ struct FolderDetailView: View {
     @State private var pendingRun: Plan?
     @State private var running = false
     @State private var lastRun: RunReport?
+    @State private var quickLook: URL?
 
     var body: some View {
         Form {
@@ -57,7 +59,7 @@ struct FolderDetailView: View {
 
             Section("Preview") {
                 if let preview {
-                    PlanList(plan: preview)
+                    PlanList(plan: preview, model: model, quickLook: $quickLook)
                 } else {
                     Text("Preview shows what the rules would do to the files here right now. Nothing is changed.")
                         .foregroundStyle(.secondary)
@@ -76,6 +78,7 @@ struct FolderDetailView: View {
             }
         }
         .formStyle(.grouped)
+        .quickLookPreview($quickLook)
         .navigationTitle(folder.url.lastPathComponent)
         .onAppear { if ScreenshotPage.current == .preview { preview = plan() } }
         .onChange(of: folder.rules) { preview = nil }
@@ -215,6 +218,8 @@ struct RuleRow: View {
 
 struct PlanList: View {
     let plan: Plan
+    let model: LindenModel
+    @Binding var quickLook: URL?
 
     var body: some View {
         let unmatched = plan.skipped.filter { $0.reason == .noMatchingRule }.count
@@ -236,6 +241,8 @@ struct PlanList: View {
                 Spacer()
                 Text(step.ruleName).font(.caption).foregroundStyle(.secondary)
             }
+            .contentShape(Rectangle())
+            .fileActions(for: step.source, model: model, quickLook: $quickLook)
         }
         ForEach(plan.skipped.filter { $0.reason != .noMatchingRule }, id: \.self) { skip in
             Label("\(skip.url.lastPathComponent): \(skip.reason.explanation)", systemImage: "forward.fill")
