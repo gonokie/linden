@@ -70,10 +70,10 @@ struct LocalServerSuggester: FolderSuggester, Sendable {
                 "model": config.modelName,
                 "messages": messages,
                 "stream": false,
-                "format": schema,
+                "format": SuggestionSchemas.schemaPlaceholder,
                 "options": ["temperature": 0],
             ]
-            let body = try JSONSerialization.data(withJSONObject: payload)
+            let body = try SuggestionSchemas.requestBody(payload, schema: schema)
             let data = try await client.postJSON(to: baseURL.appendingPathComponent("api/chat"), body: body)
             guard let response = try? JSONDecoder().decode(OllamaChatResponse.self, from: data) else {
                 throw LocalModelClientError.malformedJSON
@@ -89,11 +89,11 @@ struct LocalServerSuggester: FolderSuggester, Sendable {
                     "json_schema": [
                         "name": schemaName,
                         "strict": true,
-                        "schema": schema,
+                        "schema": SuggestionSchemas.schemaPlaceholder,
                     ],
                 ],
             ]
-            let body = try JSONSerialization.data(withJSONObject: payload)
+            let body = try SuggestionSchemas.requestBody(payload, schema: schema)
             let data = try await client.postJSON(to: baseURL.appendingPathComponent("v1/chat/completions"), body: body)
             guard let response = try? JSONDecoder().decode(OpenAIChatResponse.self, from: data),
                   let content = response.choices.first?.message.content else {

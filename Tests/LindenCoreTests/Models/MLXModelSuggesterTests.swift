@@ -89,6 +89,19 @@ struct MLXModelSuggesterTests {
         #expect(score.correct >= score.total - 1)
     }
 
+    @Test("Guided schemas list properties in answer order, so the model reasons before it decides")
+    func schemaPropertiesFollowRequiredOrder() throws {
+        let cases: [([String: Any], [String])] = [
+            (SuggestionSchemas.choiceSchema(["Travel"]), SchemaOrder.choice),
+            (SuggestionSchemas.verdictSchema, SchemaOrder.verdict),
+            (SuggestionSchemas.newFolderSchema, SchemaOrder.newFolder),
+        ]
+        for (schema, order) in cases {
+            let text = try SuggestionSchemas.jsonString(for: schema)
+            #expect(SchemaOrder.lists(order, inOrderIn: text), "\(order) in \(text)")
+        }
+    }
+
     @Test("SuggestionSchemas produces valid JSON schema strings for guided generation")
     func jsonSchemaStringsAreValidJSON() throws {
         for schema in [

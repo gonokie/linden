@@ -64,8 +64,43 @@ enum SuggestionSchemas {
         ]
     }
 
+    /// Serializes a top-level object schema with its `properties` in `required`
+    /// order. Grammar-constrained decoding emits fields in the order the schema
+    /// lists them, and each schema is written so the model describes the file
+    /// before it decides; sorted keys would make it decide first.
     static func jsonString(for schema: [String: Any]) throws -> String {
-        let data = try JSONSerialization.data(withJSONObject: schema, options: [.sortedKeys])
+        let required = schema["required"] as? [String] ?? []
+        let members = try schema.keys.sorted().map { key in
+            let value = schema[key] ?? NSNull()
+            guard key == "properties", let properties = value as? [String: Any] else {
+                return try "\(fragment(key)):\(fragment(value))"
+            }
+            let order = required.filter { properties[$0] != nil }
+                + properties.keys.sorted().filter { !required.contains($0) }
+            let fields = try order.map { try "\(fragment($0)):\(fragment(properties[$0] ?? NSNull()))" }
+            return "\(try fragment(key)):{\(fields.joined(separator: ","))}"
+        }
+        return "{\(members.joined(separator: ","))}"
+    }
+
+    /// Stands in for the schema inside a request payload until `requestBody`
+    /// swaps in the ordered schema text.
+    static let schemaPlaceholder = "linden-schema-placeholder-7f3c"
+
+    /// Serializes a request payload whose `schemaPlaceholder` value becomes
+    /// `schema`, written in answer order by `jsonString(for:)`. Plain
+    /// dictionary serialization would not keep that order.
+    static func requestBody(_ payload: [String: Any], schema: [String: Any]) throws -> Data {
+        let text = try fragment(payload)
+        let quoted = try fragment(schemaPlaceholder)
+        guard text.components(separatedBy: quoted).count == 2 else {
+            throw LocalModelClientError.malformedJSON
+        }
+        return Data(text.replacingOccurrences(of: quoted, with: try jsonString(for: schema)).utf8)
+    }
+
+    private static func fragment(_ value: Any) throws -> String {
+        let data = try JSONSerialization.data(withJSONObject: value, options: [.sortedKeys, .fragmentsAllowed])
         guard let text = String(data: data, encoding: .utf8) else {
             throw LocalModelClientError.malformedJSON
         }
