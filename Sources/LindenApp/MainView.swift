@@ -39,6 +39,9 @@ struct MainView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             model.retryRateLimitedFolders()
         }
+        .onReceive(NotificationCenter.default.publisher(for: .lindenShowSuggestions)) { _ in
+            selection = .suggestions
+        }
         .alert("Linden", isPresented: errorShown) {
             Button("OK") { model.lastError = nil }
         } message: {
@@ -56,6 +59,7 @@ struct MainView: View {
                 ForEach(model.folders) { folder in
                     Label(folder.url.lastPathComponent, systemImage: folder.isEnabled ? "folder.fill" : "folder")
                         .foregroundStyle(folder.isEnabled ? .primary : .secondary)
+                        .badge(model.suggestions(for: folder.id).count)
                         .help(folder.url.path)
                         .tag(SidebarSelection.folder(folder.id))
                         .contextMenu {
@@ -74,7 +78,9 @@ struct MainView: View {
             }
             Section("Linden") {
                 Label("Activity", systemImage: "clock.arrow.circlepath").tag(SidebarSelection.activity)
-                Label("Suggestions", systemImage: "sparkles").tag(SidebarSelection.suggestions)
+                Label("Suggestions", systemImage: "sparkles")
+                    .badge(model.waitingSuggestionCount)
+                    .tag(SidebarSelection.suggestions)
             }
         }
         .navigationSplitViewColumnWidth(min: 200, ideal: 230)
@@ -114,6 +120,11 @@ struct MainView: View {
             ActivityView(model: model)
         }
     }
+}
+
+extension Notification.Name {
+    /// Posted by the menu bar extra to open the Suggestions page.
+    static let lindenShowSuggestions = Notification.Name("dev.gonokie.linden.showSuggestions")
 }
 
 /// Developer aid for README screenshots (scripts/screenshots.sh):

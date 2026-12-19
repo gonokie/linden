@@ -61,6 +61,33 @@ struct LindenModelSuggestionTests {
         #expect(LindenModel.suggestionStatus(preparing: true, filesWaiting: 0) == "Preparing…")
     }
 
+    @Test("The waiting count adds up every watched folder and forgets folders no longer watched")
+    func waitingCount() async throws {
+        let (model, id) = try makeModel(suggester: travel)
+        #expect(model.waitingSuggestionCount == 0)
+        for name in ["flight", "hotel"] { try fixture.write("\(name).txt") }
+        await model.findSuggestions(in: id)
+        #expect(model.waitingSuggestionCount == 2)
+        #expect(model.statusSummary == "Paused · 2 suggestions waiting")
+
+        let suggestion = try #require(model.suggestions(for: id).first)
+        model.dismiss(suggestion.id, in: id)
+        #expect(model.waitingSuggestionCount == 1)
+
+        model.removeFolder(id)
+        #expect(model.waitingSuggestionCount == 0)
+    }
+
+    @Test("The menu bar summary says whether Linden is watching and what's waiting")
+    func menuBarSummary() {
+        #expect(LindenModel.statusSummary(watching: false, folders: 2, waiting: 0) == "Paused")
+        #expect(LindenModel.statusSummary(watching: true, folders: 0, waiting: 0) == "No folders to watch")
+        #expect(LindenModel.statusSummary(watching: true, folders: 1, waiting: 0) == "Watching 1 folder")
+        #expect(LindenModel.statusSummary(watching: true, folders: 3, waiting: 1)
+                == "Watching 3 folders · 1 suggestion waiting")
+        #expect(LindenModel.statusSummary(watching: false, folders: 3, waiting: 4) == "Paused · 4 suggestions waiting")
+    }
+
     @Test("Approving moves the file, records it in Activity, and clears the suggestion")
     func approve() async throws {
         let (model, id) = try makeModel(suggester: travel)

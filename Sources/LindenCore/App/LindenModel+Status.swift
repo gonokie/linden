@@ -27,3 +27,29 @@ extension LindenModel {
         return "\(doing) \(filesWaiting) \(filesWaiting == 1 ? "file" : "files") left"
     }
 }
+
+/// What's waiting and whether Linden is watching, for badges and the menu bar.
+extension LindenModel {
+    /// Suggestions waiting for approval across every watched folder.
+    public var waitingSuggestionCount: Int {
+        folders.reduce(0) { $0 + suggestions(for: $1.id).count }
+    }
+
+    /// One line for the menu bar: whether Linden is watching, and what's waiting.
+    public var statusSummary: String {
+        Self.statusSummary(watching: isWatching, folders: folders.count(where: \.isEnabled),
+                           waiting: waitingSuggestionCount)
+    }
+
+    static func statusSummary(watching: Bool, folders: Int, waiting: Int) -> String {
+        let state = if !watching {
+            "Paused"
+        } else if folders == 0 {
+            "No folders to watch"
+        } else {
+            "Watching \(folders) \(folders == 1 ? "folder" : "folders")"
+        }
+        guard waiting > 0 else { return state }
+        return "\(state) · \(waiting) \(waiting == 1 ? "suggestion" : "suggestions") waiting"
+    }
+}
