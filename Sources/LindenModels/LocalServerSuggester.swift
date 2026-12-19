@@ -111,7 +111,8 @@ public enum ModelFactory {
         resolve(choice, modelsDirectory: ModelDownloadManager.defaultModelsDirectory())
     }
 
-    static func resolve(_ choice: ModelChoice, modelsDirectory: URL) -> ResolvedModel {
+    static func resolve(_ choice: ModelChoice, modelsDirectory: URL,
+                        mlxRuntime: () -> MLXRuntime.Status = { MLXRuntime.prepared }) -> ResolvedModel {
         switch choice {
         case .appleIntelligence:
             switch AppleIntelligenceSuggester.availability {
@@ -143,6 +144,9 @@ public enum ModelFactory {
                 return ResolvedModel(suggester: nil,
                                      unavailableReason: "Download \(profile.displayName) in Settings before using it.",
                                      profile: .unavailable)
+            }
+            if case .unavailable(let reason) = mlxRuntime() {
+                return ResolvedModel(suggester: nil, unavailableReason: reason, profile: .unavailable)
             }
             return ResolvedModel(suggester: MLXModelSuggester(modelDirectory: directory),
                                  unavailableReason: nil,

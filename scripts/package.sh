@@ -42,6 +42,8 @@ plutil -lint -s "$APP/Contents/Info.plist"
 mkdir -p "$APP/Contents/Resources"
 cp LICENSE "$APP/Contents/Resources/LICENSE"
 cp packaging/icon/Linden.icns "$APP/Contents/Resources/Linden.icns"
+# MLX's GPU shaders for Linden's own models; SwiftPM can't build them.
+cp "$(scripts/mlx-metallib.sh)" "$APP/Contents/Resources/mlx.metallib"
 
 echo "==> Signing with ${IDENTITY/#-/an ad hoc signature}"
 sign() {

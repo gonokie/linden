@@ -35,10 +35,52 @@ struct MLXModelSuggesterTests {
         try FileManager.default.createDirectory(at: modelDir, withIntermediateDirectories: true)
         try Data("{}".utf8).write(to: modelDir.appendingPathComponent(".linden-verified.json"))
 
-        let ready = ModelFactory.resolve(.lindenModel(profileID: "linden-balanced"), modelsDirectory: tmp.url)
+        let ready = ModelFactory.resolve(.lindenModel(profileID: "linden-balanced"), modelsDirectory: tmp.url,
+                                         mlxRuntime: { .available })
         #expect(ready.suggester != nil)
         #expect(ready.unavailableReason == nil)
         #expect(ready.profile.folderSelection == .verified)
+
+        // Without MLX's GPU shaders the model can't run: say so rather than crash.
+        let noShaders = ModelFactory.resolve(.lindenModel(profileID: "linden-balanced"), modelsDirectory: tmp.url,
+                                             mlxRuntime: { .unavailable("No shaders.") })
+        #expect(noShaders.suggester == nil)
+        #expect(noShaders.unavailableReason == "No shaders.")
+    }
+
+    @Test("The MLX shader library is the first candidate that exists")
+    func locatesMetalLibrary() throws {
+        let tmp = try TempDir()
+        let first = tmp.url.appendingPathComponent("a.metallib")
+        let second = tmp.url.appendingPathComponent("b.metallib")
+        let missing = tmp.url.appendingPathComponent("missing.metallib")
+        try Data().write(to: second)
+        #expect(MLXRuntime.firstExisting([missing, second]) == second)
+        try Data().write(to: first)
+        #expect(MLXRuntime.firstExisting([missing, first, second]) == first)
+        #expect(MLXRuntime.firstExisting([missing]) == nil)
+    }
+
+    @Test("With the shader library provided, MLX is ready to run Linden's own models",
+          .enabled(if: ProcessInfo.processInfo.environment["LINDEN_MLX_METALLIB"] != nil))
+    func runtimeIsPreparedWithShaders() {
+        #expect(MLXRuntime.prepared == .available)
+    }
+
+    @Test("Shader candidates start with the override, then the app, then MLX's own bundle")
+    func metalLibraryCandidates() {
+        let resources = URL(fileURLWithPath: "/Apps/Linden.app/Contents/Resources")
+        let tests = URL(fileURLWithPath: "/build/Tests.xctest/Contents/Resources")
+        let candidates = MLXRuntime.candidates(environment: ["LINDEN_MLX_METALLIB": "/tmp/override.metallib"],
+                                               resourceDirectories: [resources, tests])
+        #expect(candidates.map(\.path) == [
+            "/tmp/override.metallib",
+            "/Apps/Linden.app/Contents/Resources/mlx.metallib",
+            "/Apps/Linden.app/Contents/Resources/mlx-swift_Cmlx.bundle/Contents/Resources/default.metallib",
+            "/build/Tests.xctest/Contents/Resources/mlx.metallib",
+            "/build/Tests.xctest/Contents/Resources/mlx-swift_Cmlx.bundle/Contents/Resources/default.metallib",
+        ])
+        #expect(MLXRuntime.candidates(environment: [:], resourceDirectories: []).isEmpty)
     }
 
     @Test("MLXModelSuggester refuses to load under critical macOS memory pressure")
