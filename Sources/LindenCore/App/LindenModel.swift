@@ -132,8 +132,7 @@ public final class LindenModel {
             lastError = "\(url.lastPathComponent) is not a folder."
             return false
         }
-        let path = FolderAutomation.canonicalPath(url)
-        guard !folders.contains(where: { FolderAutomation.canonicalPath($0.url) == path }) else {
+        guard !isWatching(folderAt: url) else {
             lastError = "Linden is already watching \(url.lastPathComponent)."
             return false
         }
