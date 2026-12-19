@@ -48,6 +48,8 @@ struct SettingsView: View {
                 appleIntelligenceSection
             } else if selection == .localServer {
                 localModelSection
+            } else {
+                LindenModelSection(model: model, downloadManager: downloadManager)
             }
 
             capabilitySection

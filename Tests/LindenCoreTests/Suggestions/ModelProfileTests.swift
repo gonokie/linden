@@ -96,4 +96,25 @@ struct ModelProfileTests {
         #expect(HardwareModelSelector.memoryPressure(fromSysctlLevel: 4) == .critical)
         #expect(HardwareModelSelector.memoryPressure(fromSysctlLevel: 0) == .normal)
     }
+
+    @Test("Linden's own model backend reports the active model, other installed ones, or what to get")
+    func lindenModelStatus() {
+        let balanced = HardwareModelSelector.profile(for: .balanced)
+        let enhanced = HardwareModelSelector.profile(for: .enhanced)
+
+        #expect(LindenModelStatus(choice: .lindenModel(profileID: balanced.id),
+                                  installedIDs: [balanced.id, enhanced.id], physicalMemoryGB: 16)
+                == .active(balanced))
+        #expect(LindenModelStatus(choice: .appleIntelligence,
+                                  installedIDs: [enhanced.id, balanced.id], physicalMemoryGB: 16)
+                == .installed([balanced, enhanced]))
+        #expect(LindenModelStatus(choice: .appleIntelligence, installedIDs: [], physicalMemoryGB: 24)
+                == .notInstalled(recommended: enhanced))
+        // The chosen model was deleted: say so instead of pretending it's active.
+        #expect(LindenModelStatus(choice: .lindenModel(profileID: balanced.id), installedIDs: [],
+                                  physicalMemoryGB: 16)
+                == .notInstalled(recommended: balanced))
+        #expect(LindenModelStatus(choice: .appleIntelligence, installedIDs: ["unknown"], physicalMemoryGB: 8)
+                == .notInstalled(recommended: HardwareModelSelector.profile(for: .lightweight)))
+    }
 }
