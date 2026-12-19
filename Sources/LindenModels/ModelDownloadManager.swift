@@ -22,7 +22,7 @@ public enum ModelDownloadState: Equatable, Sendable {
 @MainActor
 @Observable
 public final class ModelDownloadManager {
-    private static let verifiedMarker = ".linden-verified.json"
+    private nonisolated static let verifiedMarker = ".linden-verified.json"
 
     private(set) var states: [String: ModelDownloadState] = [:]
 
@@ -32,10 +32,19 @@ public final class ModelDownloadManager {
     @ObservationIgnored private var activeTasks: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var pausedProfiles: Set<String> = []
 
-    public static func defaultModelsDirectory() -> URL {
+    public nonisolated static func defaultModelsDirectory() -> URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
         return base.appendingPathComponent("Linden/Models", isDirectory: true)
+    }
+
+    nonisolated static func verifiedDirectory(
+        for profileID: String,
+        in modelsDirectory: URL = defaultModelsDirectory()
+    ) -> URL? {
+        let dir = modelsDirectory.appendingPathComponent(profileID, isDirectory: true)
+        let marker = dir.appendingPathComponent(verifiedMarker)
+        return FileManager.default.fileExists(atPath: marker.path) ? dir : nil
     }
 
     public init(modelsDirectory: URL = defaultModelsDirectory()) {

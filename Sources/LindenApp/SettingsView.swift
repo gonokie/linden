@@ -21,6 +21,7 @@ struct SettingsView: View {
     private enum BackendTab: Hashable {
         case appleIntelligence
         case localServer
+        case lindenModel
     }
 
     var body: some View {
@@ -29,6 +30,7 @@ struct SettingsView: View {
                 Picker("Backend", selection: $selection) {
                     Text("Apple Intelligence").tag(BackendTab.appleIntelligence)
                     Text("Your Own Local Model").tag(BackendTab.localServer)
+                    Text("Linden's Own Model (MLX)").tag(BackendTab.lindenModel)
                 }
                 .pickerStyle(.radioGroup)
                 .onChange(of: selection) { _, next in
@@ -44,7 +46,7 @@ struct SettingsView: View {
 
             if selection == .appleIntelligence {
                 appleIntelligenceSection
-            } else {
+            } else if selection == .localServer {
                 localModelSection
             }
 
@@ -167,6 +169,11 @@ struct SettingsView: View {
                                                                        physicalMemoryGB: memoryGB,
                                                                        pressure: pressure),
                     downloadState: downloadManager.state(for: profile.id),
+                    isSelected: model.modelChoice == .lindenModel(profileID: profile.id),
+                    onUse: {
+                        selection = .lindenModel
+                        model.selectModel(.lindenModel(profileID: profile.id))
+                    },
                     onPause: { downloadManager.pause(profileID: profile.id) },
                     onDelete: {
                         do {
@@ -208,6 +215,8 @@ struct SettingsView: View {
             serverKind = config.serverKind
             baseURL = config.baseURL
             modelName = config.modelName
+        case .lindenModel:
+            selection = .lindenModel
         }
     }
 
@@ -256,6 +265,8 @@ private struct ModelProfileRow: View {
     let profile: ModelProfile
     let compatibility: MemoryCompatibility
     let downloadState: ModelDownloadState
+    let isSelected: Bool
+    let onUse: () -> Void
     let onPause: () -> Void
     let onDelete: () -> Void
 
@@ -319,6 +330,10 @@ private struct ModelProfileRow: View {
                     .font(.caption)
                     .foregroundStyle(.green)
                 Spacer()
+                Button(isSelected ? "Active" : "Use Model", action: onUse)
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    .disabled(isSelected)
                 Button("Delete", role: .destructive, action: onDelete)
                     .buttonStyle(.borderless)
             }

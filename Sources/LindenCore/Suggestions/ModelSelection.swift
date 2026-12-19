@@ -52,6 +52,7 @@ public struct LocalModelConfig: Codable, Hashable, Sendable {
 public enum ModelChoice: Codable, Hashable, Sendable {
     case appleIntelligence
     case localModel(LocalModelConfig)
+    case lindenModel(profileID: String)
 
     public var displayName: String {
         switch self {
@@ -59,6 +60,8 @@ public enum ModelChoice: Codable, Hashable, Sendable {
             "Apple Intelligence"
         case .localModel(let config):
             config.modelName.isEmpty ? config.serverKind.title : "\(config.modelName) (\(config.serverKind.title))"
+        case .lindenModel(let profileID):
+            HardwareModelSelector.catalog.first { $0.id == profileID }?.displayName ?? profileID
         }
     }
 
@@ -70,6 +73,8 @@ public enum ModelChoice: Codable, Hashable, Sendable {
             "apple-intelligence"
         case .localModel(let config):
             "local:\(config.serverKind.rawValue):\(config.modelName)"
+        case .lindenModel(let profileID):
+            "linden:\(profileID)"
         }
     }
 }

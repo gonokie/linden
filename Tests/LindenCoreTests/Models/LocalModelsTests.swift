@@ -195,7 +195,7 @@ struct ModelChoiceIntegrationTests {
         let factory: SuggesterFactory = { choice in
             switch choice {
             case .appleIntelligence: ResolvedModel(suggester: apple, unavailableReason: nil, profile: .appleIntelligence)
-            case .localModel: ResolvedModel(suggester: local, unavailableReason: nil, profile: .untestedLocal)
+            case .localModel, .lindenModel: ResolvedModel(suggester: local, unavailableReason: nil, profile: .untestedLocal)
             }
         }
         let model = LindenModel(config: ConfigStore(url: configURL), history: fixture.store,
