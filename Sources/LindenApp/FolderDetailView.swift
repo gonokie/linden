@@ -34,10 +34,17 @@ struct FolderDetailView: View {
                 }
                 ForEach(Array(folder.rules.enumerated()), id: \.element.id) { index, rule in
                     RuleRow(rule: rule, canMoveUp: index > 0, canMoveDown: index < folder.rules.count - 1,
+                            onToggle: { model.setRuleEnabled($0, rule.id, in: folder.id) },
                             onEdit: { editing = RuleDraft(rule) },
                             onMoveUp: { model.moveRule(in: folder.id, from: index, to: index - 1) },
                             onMoveDown: { model.moveRule(in: folder.id, from: index, to: index + 1) },
                             onDelete: { model.deleteRule(rule.id, in: folder.id) })
+                        .draggable(rule.id.uuidString)
+                        .dropDestination(for: String.self) { dropped, _ in
+                            guard let id = dropped.first.flatMap(UUID.init(uuidString:)), id != rule.id else { return false }
+                            model.moveRule(id, onto: rule.id, in: folder.id)
+                            return true
+                        }
                 }
             } header: {
                 HStack {
@@ -134,6 +141,7 @@ struct RuleRow: View {
     let rule: Rule
     let canMoveUp: Bool
     let canMoveDown: Bool
+    let onToggle: (Bool) -> Void
     let onEdit: () -> Void
     let onMoveUp: () -> Void
     let onMoveDown: () -> Void
@@ -141,13 +149,20 @@ struct RuleRow: View {
 
     var body: some View {
         HStack {
+            Image(systemName: "line.3.horizontal")
+                .foregroundStyle(.tertiary)
+                .help("Drag onto another rule to reorder")
             VStack(alignment: .leading, spacing: 2) {
                 Text(rule.name).fontWeight(.medium)
                 Text(summary).font(.caption).foregroundStyle(.secondary)
             }
             .opacity(rule.isEnabled ? 1 : 0.5)
             Spacer()
-            if !rule.isEnabled { Text("Off").font(.caption).foregroundStyle(.secondary) }
+            Toggle(rule.isEnabled ? "On" : "Off", isOn: Binding(get: { rule.isEnabled }, set: { onToggle($0) }))
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .labelsHidden()
+                .help(rule.isEnabled ? "Turn this rule off" : "Turn this rule on")
             Button("Move Up", systemImage: "chevron.up", action: onMoveUp).disabled(!canMoveUp)
             Button("Move Down", systemImage: "chevron.down", action: onMoveDown).disabled(!canMoveDown)
             Button("Edit…", action: onEdit)

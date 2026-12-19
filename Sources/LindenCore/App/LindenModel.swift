@@ -174,7 +174,7 @@ public final class LindenModel {
         }
     }
 
-    private func update(_ id: WatchedFolder.ID, _ change: (inout WatchedFolder) -> Void) {
+    func update(_ id: WatchedFolder.ID, _ change: (inout WatchedFolder) -> Void) {
         guard let index = folders.firstIndex(where: { $0.id == id }) else { return }
         var updated = folders
         change(&updated[index])
