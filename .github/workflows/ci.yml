@@ -55,6 +55,13 @@ jobs:
         run: |
           sudo xcode-select -switch "$(ls -1d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -n 1)/Contents/Developer"
           swift --version
+      - name: Restore MLX GPU shaders
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build/mlx-metallib/*/mlx.metallib
+          key: mlx-metallib-xcode26-${{ hashFiles('Package.resolved') }}
+      - name: MLX GPU shaders (SwiftPM can't build them)
+        run: echo "LINDEN_MLX_METALLIB=$(scripts/mlx-metallib.sh)" >> "$GITHUB_ENV"
       - name: Build (warnings are errors)
         run: swift build --force-resolved-versions --build-tests -Xswiftc -warnings-as-errors
       - name: Test with coverage (LindenCore at least 85%)

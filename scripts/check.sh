@@ -9,6 +9,10 @@ if [[ "${1:-}" == "--fast" ]]; then
   FAST=true
 fi
 
+echo "==> MLX GPU shaders"
+LINDEN_MLX_METALLIB="$(scripts/mlx-metallib.sh)"
+export LINDEN_MLX_METALLIB
+
 echo "==> Build (warnings are errors)"
 swift build --force-resolved-versions --build-tests -Xswiftc -warnings-as-errors
 
