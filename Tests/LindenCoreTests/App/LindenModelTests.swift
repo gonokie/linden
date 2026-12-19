@@ -98,6 +98,39 @@ struct LindenModelTests {
         #expect(try reloadedFolders()[0].rules.map(\.id) == [first.id])
     }
 
+    @Test("A rule can be switched off and on from the list, and the change is saved")
+    func toggleRule() throws {
+        let model = makeModel()
+        model.addFolder(fixture.root)
+        let folderID = try #require(model.folders.first?.id)
+        let rule = fixture.rules[0]
+        model.saveRule(rule, in: folderID)
+
+        model.setRuleEnabled(false, rule.id, in: folderID)
+        #expect(try reloadedFolders()[0].rules.first?.isEnabled == false)
+        #expect(try reloadedFolders()[0].rules.first?.name == rule.name)
+        model.setRuleEnabled(true, rule.id, in: folderID)
+        #expect(try reloadedFolders()[0].rules.first?.isEnabled == true)
+    }
+
+    @Test("Dropping a rule onto another puts it in that rule's place, up or down")
+    func dragRule() throws {
+        let model = makeModel()
+        model.addFolder(fixture.root)
+        let folderID = try #require(model.folders.first?.id)
+        let rules = ["A", "B", "C"].map { Rule(name: $0, conditions: [.nameContains(text: $0)], action: .trash) }
+        rules.forEach { model.saveRule($0, in: folderID) }
+        func names() throws -> [String] { try reloadedFolders()[0].rules.map(\.name) }
+
+        model.moveRule(rules[0].id, onto: rules[2].id, in: folderID)
+        #expect(try names() == ["B", "C", "A"])
+        model.moveRule(rules[0].id, onto: rules[1].id, in: folderID)
+        #expect(try names() == ["A", "B", "C"])
+        model.moveRule(rules[1].id, onto: rules[1].id, in: folderID)
+        model.moveRule(UUID(), onto: rules[0].id, in: folderID)
+        #expect(try names() == ["A", "B", "C"])
+    }
+
     @Test("Folders can be paused and removed")
     func pauseAndRemove() throws {
         let model = makeModel()
