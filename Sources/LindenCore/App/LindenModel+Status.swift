@@ -15,9 +15,9 @@ extension LindenModel {
     /// What the Suggestions page shows while the model works on a folder,
     /// with how many files are still waiting; nil when it isn't working.
     public func suggestionStatus(for folderID: WatchedFolder.ID) -> String? {
-        let preparing = preparingFolders.contains(folderID)
-        guard isFindingSuggestions || preparing else { return nil }
-        return Self.suggestionStatus(preparing: !isFindingSuggestions,
+        let finding = isFinding(in: folderID)
+        guard finding || preparingFolders.contains(folderID) else { return nil }
+        return Self.suggestionStatus(preparing: !finding,
                                      filesWaiting: suggestionResults[folderID]?.filesWaiting ?? 0)
     }
 

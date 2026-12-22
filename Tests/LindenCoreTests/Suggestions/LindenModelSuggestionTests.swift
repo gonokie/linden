@@ -228,10 +228,13 @@ private final class ToggleThrottle: @unchecked Sendable {
     }
 }
 
-/// Holds the first question until the test opens it, so the test can look
-/// at the app while a run is under way.
-private final class GatedSuggester: FolderSuggester, @unchecked Sendable {
+/// Holds questions until the test opens it, so the test can look at the
+/// app while a run is under way. With `only`, just that file is held.
+final class GatedSuggester: FolderSuggester, @unchecked Sendable {
     private let gate = Gate()
+    private let only: String?
+
+    init(only: String? = nil) { self.only = only }
 
     func entered() async { await gate.waitUntilEntered() }
     func open() async { await gate.open() }
@@ -243,12 +246,12 @@ private final class GatedSuggester: FolderSuggester, @unchecked Sendable {
     func confirm(_ file: FileSample, belongsIn folder: FolderProfile) async throws -> Bool? { nil }
 
     func proposeNewFolder(for file: FileSample, existingFolders: [FolderProfile]) async throws -> FolderProposal {
-        await gate.pass()
+        if only == nil || only == file.name { await gate.pass() }
         return FolderProposal(folder: "Notes", confidence: .low, reason: "")
     }
 }
 
-private actor Gate {
+actor Gate {
     private var isOpen = false
     private var hasEntered = false
     private var waitingToPass: [CheckedContinuation<Void, Never>] = []

@@ -20,7 +20,7 @@ public final class LindenModel {
     public private(set) var capabilityProfile: ModelCapabilityProfile = .unavailable
     public private(set) var activity: [HistoryEntry] = []
     /// Undos and approvals still running, so a second click doesn't repeat them.
-    public private(set) var inProgress: Set<UUID> = []
+    public internal(set) var inProgress: Set<UUID> = []
     public private(set) var isWatching = false
     /// Set when the saved config couldn't be read. Saving is then refused, so
     /// the damaged file stays available for recovery.
@@ -29,24 +29,29 @@ public final class LindenModel {
     public var lastError: String?
     /// Why AI suggestions can't be made with the selected model, if they can't.
     public private(set) var suggestionsUnavailableReason: String?
-    public private(set) var isFindingSuggestions = false
+    /// Folders where Find is running.
+    var findingFolders: Set<WatchedFolder.ID> = []
     /// Folders whose suggestions are being prepared in the background.
-    public private(set) var preparingFolders: Set<WatchedFolder.ID> = []
+    public internal(set) var preparingFolders: Set<WatchedFolder.ID> = []
     /// Folders whose last suggestion run stopped early because the model was
     /// rate-limited; retried when the app comes to the foreground.
-    public private(set) var rateLimitedFolders: Set<WatchedFolder.ID> = []
+    public internal(set) var rateLimitedFolders: Set<WatchedFolder.ID> = []
     var suggestionResults: [WatchedFolder.ID: SuggestionResult] = [:]
 
     @ObservationIgnored private let config: ConfigStore
     @ObservationIgnored private let history: HistoryStore
-    @ObservationIgnored private let service: AutomationService
-    @ObservationIgnored private var suggester: (any FolderSuggester)?
+    @ObservationIgnored let service: AutomationService
+    @ObservationIgnored var suggester: (any FolderSuggester)?
     @ObservationIgnored private let suggesterFactory: SuggesterFactory?
-    @ObservationIgnored private let suggestionIndex: SuggestionIndex?
-    @ObservationIgnored private let preparationDelay: Duration
-    @ObservationIgnored private var preparation: [WatchedFolder.ID: Task<Void, Never>] = [:]
+    @ObservationIgnored let suggestionIndex: SuggestionIndex?
+    @ObservationIgnored let preparationDelay: Duration
+    @ObservationIgnored var preparation: [WatchedFolder.ID: Task<Void, Never>] = [:]
+    /// Each folder's latest suggestion run; a new one waits for it or replaces it.
+    @ObservationIgnored var runs: [WatchedFolder.ID: Task<Void, Never>] = [:]
+    /// Files approved or dismissed since the folder's current run started.
+    @ObservationIgnored var settled: [WatchedFolder.ID: Set<SettledFile>] = [:]
     /// What files say, kept in memory for the session (never written to disk).
-    @ObservationIgnored private let contentCache = ContentCache()
+    @ObservationIgnored let contentCache = ContentCache()
 
     /// With a `suggestionIndex`, suggestions are prepared in the background
     /// `preparationDelay` after a watched folder stops changing, and Find
@@ -142,13 +147,16 @@ public final class LindenModel {
     }
 
     public func removeFolder(_ id: WatchedFolder.ID) {
-        preparation[id]?.cancel()
-        preparation.removeValue(forKey: id)
+        cancelRuns(in: id)
         rateLimitedFolders.remove(id)
+        suggestionResults[id] = nil
+        settled[id] = nil
         commit(folders.filter { $0.id != id })
     }
 
     public func setEnabled(_ enabled: Bool, for id: WatchedFolder.ID) {
+        // A paused folder isn't prepared in the background; Find still works.
+        if !enabled { preparation.removeValue(forKey: id)?.cancel() }
         update(id) { $0.isEnabled = enabled }
     }
 
@@ -226,81 +234,6 @@ public final class LindenModel {
         return nil
     }
 
-    // MARK: - AI suggestions
-
-    public func suggestions(for folderID: WatchedFolder.ID) -> [Suggestion] {
-        suggestionResults[folderID]?.suggestions ?? []
-    }
-
-    public func suggestionProblems(for folderID: WatchedFolder.ID) -> [SuggestionProblem] {
-        suggestionResults[folderID]?.problems ?? []
-    }
-
-    /// Asks the on-device model about files no rule matches, newest first,
-    /// showing suggestions as they arrive. Remembered answers appear at once.
-    /// Moves nothing.
-    public func findSuggestions(in folderID: WatchedFolder.ID) async {
-        preparation[folderID]?.cancel()
-        isFindingSuggestions = true
-        defer { isFindingSuggestions = false }
-        await runSuggestions(in: folderID)
-    }
-
-    /// Prepares suggestions in the background (needs the index), so they're
-    /// ready when the Suggestions page is opened.
-    public func prepareSuggestions(in folderID: WatchedFolder.ID) async {
-        guard suggestionIndex != nil else { return }
-        preparingFolders.insert(folderID)
-        defer { preparingFolders.remove(folderID) }
-        await runSuggestions(in: folderID)
-    }
-
-    /// Something changed in a watched folder: prepare its suggestions once
-    /// it has been quiet for `preparationDelay`.
-    public func folderChanged(_ root: URL) {
-        let path = FolderAutomation.canonicalPath(root)
-        guard let folder = folders.first(where: { $0.isEnabled && FolderAutomation.canonicalPath($0.url) == path }) else { return }
-        schedulePreparation(folder.id)
-    }
-
-    private func schedulePreparation(_ folderID: WatchedFolder.ID) {
-        guard suggester != nil, suggestionIndex != nil else { return }
-        preparation[folderID]?.cancel()
-        let delay = preparationDelay
-        preparation[folderID] = Task(priority: .utility) { [weak self] in
-            if delay > .zero {
-                do { try await Task.sleep(for: delay) } catch { return }
-            }
-            await self?.prepareSuggestions(in: folderID)
-        }
-    }
-
-    /// Runs the engine until every unmatched file has an answer, merging
-    /// partial results into what's shown so the list doesn't flicker.
-    private func runSuggestions(in folderID: WatchedFolder.ID) async {
-        guard let suggester, let folder = folders.first(where: { $0.id == folderID }) else { return }
-        let engine = SuggestionEngine(suggester: suggester, index: suggestionIndex,
-                                      contentCache: contentCache, modelID: modelChoice.cacheIdentifier)
-        do {
-            var result: SuggestionResult
-            repeat {
-                result = try await engine.suggest(root: folder.url, rules: folder.rules) { [weak self] partial in
-                    await self?.showPartial(partial, in: folderID)
-                }
-                suggestionResults[folderID] = result
-            } while result.hasMore && !result.wasRateLimited && !Task.isCancelled
-            if result.wasRateLimited {
-                rateLimitedFolders.insert(folderID)
-            } else {
-                rateLimitedFolders.remove(folderID)
-            }
-        } catch is CancellationError {
-            return
-        } catch {
-            lastError = "Couldn't look for suggestions: \(error.localizedDescription)"
-        }
-    }
-
     public func refreshActivity() {
         do {
             activity = try history.entries(limit: 500)
@@ -311,49 +244,6 @@ public final class LindenModel {
 }
 
 extension LindenModel {
-    /// Retries folders whose background suggestion run stopped on a rate limit
-    /// once the app comes to the foreground.
-    public func retryRateLimitedFolders() {
-        let pending = rateLimitedFolders
-        guard !pending.isEmpty else { return }
-        rateLimitedFolders.removeAll()
-        for folderID in pending where folders.contains(where: { $0.id == folderID && $0.isEnabled }) {
-            schedulePreparation(folderID)
-        }
-    }
-
-    /// Waits for background preparation in progress (for tests and the CLI).
-    public func waitForPreparation() async {
-        for task in preparation.values { await task.value }
-    }
-
-    /// Moves the approved files through the normal runner (every safety
-    /// check, history, Undo) and clears them from the list.
-    public func approve(_ suggestionIDs: [Suggestion.ID], in folderID: WatchedFolder.ID) async {
-        guard let folder = folders.first(where: { $0.id == folderID }) else { return }
-        let ids = Set(suggestionIDs).subtracting(inProgress)
-        inProgress.formUnion(ids)
-        defer { inProgress.subtract(ids) }
-        let steps = suggestions(for: folderID).filter { ids.contains($0.id) }.map { $0.plannedStep(root: folder.url) }
-        guard !steps.isEmpty else { return }
-        let report = await service.perform { runner in runner.execute(Plan(steps: steps)) }
-        suggestionResults[folderID]?.suggestions.removeAll { ids.contains($0.id) }
-        refreshActivity()
-        if !report.failures.isEmpty {
-            lastError = report.failures
-                .map { "\($0.source.lastPathComponent): \($0.reason.explanation)" }
-                .joined(separator: "\n")
-        }
-    }
-
-    /// Hides the suggestion; with the index, the file stays hidden until it changes.
-    public func dismiss(_ suggestionID: Suggestion.ID, in folderID: WatchedFolder.ID) {
-        if let suggestion = suggestionResults[folderID]?.suggestions.first(where: { $0.id == suggestionID }) {
-            try? suggestionIndex?.dismiss(suggestion.source, snapshot: suggestion.snapshot)
-        }
-        suggestionResults[folderID]?.suggestions.removeAll { $0.id == suggestionID }
-    }
-
     /// Switches the active AI model without ever silently falling back to
     /// another backend. Clears in-memory suggestions and restarts background
     /// preparation if watching.
@@ -367,10 +257,10 @@ extension LindenModel {
             return false
         }
         modelChoice = choice
-        preparation.values.forEach { $0.cancel() }
-        preparation.removeAll()
+        cancelAllRuns()
         rateLimitedFolders.removeAll()
         suggestionResults.removeAll()
+        settled.removeAll()
         if let suggesterFactory { applyResolved(suggesterFactory(choice)) }
         if isWatching && suggester != nil {
             for folder in folders where folder.isEnabled { schedulePreparation(folder.id) }
@@ -382,12 +272,5 @@ extension LindenModel {
         suggester = resolved.suggester
         suggestionsUnavailableReason = resolved.unavailableReason
         capabilityProfile = resolved.profile
-    }
-    /// Shows new answers at once, keeping earlier ones for files not yet re-answered.
-    fileprivate func showPartial(_ partial: SuggestionResult, in folderID: WatchedFolder.ID) {
-        let sources = Set(partial.suggestions.map(\.source))
-        var shown = partial
-        shown.suggestions += (suggestionResults[folderID]?.suggestions ?? []).filter { !sources.contains($0.source) }
-        suggestionResults[folderID] = shown
     }
 }
