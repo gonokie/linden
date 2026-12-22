@@ -41,7 +41,10 @@ jobs:
     name: Build, test and verify
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: macos-26
+    # The maintainer's Mac (a self-hosted runner labelled "linden") for this
+    # repo's own branches. Pull requests from forks run on GitHub's Macs, so
+    # code from outside never runs on it.
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'macos-26' || fromJSON('["self-hosted", "macOS", "ARM64", "linden"]') }}
     timeout-minutes: 40
     env:
       PERIPHERY_VERSION: "3.8.0"
@@ -51,10 +54,14 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0   # the base commit, for changed-line coverage
-      - name: Toolchain
+      - name: Toolchain (Xcode 26, as releases use)
         run: |
-          sudo xcode-select -switch "$(ls -1d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -n 1)/Contents/Developer"
-          swift --version
+          # DEVELOPER_DIR rather than xcode-select: no sudo, and nothing
+          # changes for the rest of a self-hosted Mac.
+          xcode="$(ls -1d /Applications/Xcode[_-]26*.app 2>/dev/null | grep -vi beta | sort -V | tail -n 1 || true)"
+          [[ -n "$xcode" ]] || { echo "::error::No Xcode 26 in /Applications (for example Xcode_26.app)"; exit 1; }
+          echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$xcode/Contents/Developer" swift --version
       - name: Restore MLX GPU shaders
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
