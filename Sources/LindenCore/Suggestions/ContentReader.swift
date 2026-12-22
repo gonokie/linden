@@ -77,24 +77,32 @@ enum ContentReader {
 
     /// PDFs with no text layer: render the first page and read it like a picture.
     private static func readScannedPDF(_ url: URL) async -> String? {
-        guard let info = try? FileInfo.read(url), info.type == .regularFile,
+        guard ContentExtractor.isSmallEnough(url, limit: ContentExtractor.maxPDFBytes),
               let document = CGPDFDocument(url as CFURL), !document.isEncrypted,
               let page = document.page(at: 1), let image = render(page) else { return nil }
         let text = await recognizeText { try await RecognizeTextRequest().perform(on: image) }
         return describe(text: text, labels: [])
     }
 
+    /// The page as it's shown: its crop box, turned by its rotation.
     private static func render(_ page: CGPDFPage) -> CGImage? {
-        let box = page.getBoxRect(.mediaBox)
+        let box = page.getBoxRect(.cropBox)
         guard box.width > 0, box.height > 0 else { return nil }
-        let scale = min(2.0, 2_000 / max(box.width, box.height))
-        let width = Int(box.width * scale), height = Int(box.height * scale)
-        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+        let turned = page.rotationAngle % 180 != 0
+        let shown = turned ? CGSize(width: box.height, height: box.width) : box.size
+        let scale = min(2.0, 2_000 / max(shown.width, shown.height))
+        let width = Int(shown.width * scale), height = Int(shown.height * scale)
+        guard width > 0, height > 0,
+              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                                       space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
         else { return nil }
         context.setFillColor(CGColor(gray: 1, alpha: 1))
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         context.scaleBy(x: scale, y: scale)
+        // At the page's own size the transform only moves and turns it, never scales it.
+        context.concatenate(page.getDrawingTransform(.cropBox, rect: CGRect(origin: .zero, size: shown),
+                                                     rotate: 0, preserveAspectRatio: true))
+        context.clip(to: box)
         context.drawPDFPage(page)
         return context.makeImage()
     }

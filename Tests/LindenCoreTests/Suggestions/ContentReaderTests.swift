@@ -6,6 +6,7 @@ import CoreGraphics
 import CoreText
 import Foundation
 import ImageIO
+import PDFKit
 import Testing
 import UniformTypeIdentifiers
 @testable import LindenCore
@@ -64,6 +65,38 @@ struct ContentReaderTests {
         #expect(ContentExtractor.excerpt(of: url) == nil)   // no text layer
         let text = try #require(await ContentReader.read(url))
         #expect(text.localizedCaseInsensitiveContains("leaver form"))
+    }
+
+    @Test("A scan stored sideways, on a page that doesn't start at the corner, is read the way it's shown")
+    func rotatedOffsetScan() async throws {
+        let url = tmp.url.appendingPathComponent("rotated.pdf")
+        // A tall page at (500, 400), with the picture drawn a quarter turn
+        // left: shown turned a quarter right (/Rotate 90), it reads normally.
+        var box = CGRect(x: 500, y: 400, width: 300, height: 1_200)
+        let context = try #require(CGContext(url as CFURL, mediaBox: &box, nil))
+        context.beginPDFPage(nil)
+        context.translateBy(x: box.maxX, y: box.minY)
+        context.rotate(by: .pi / 2)
+        context.draw(try textImage("Staff Leaver Form DCU"), in: CGRect(x: 0, y: 0, width: 1_200, height: 300))
+        context.endPDFPage()
+        context.closePDF()
+        let document = try #require(PDFDocument(url: url))
+        document.page(at: 0)?.rotation = 90
+        #expect(document.write(to: url))
+
+        #expect(ContentExtractor.excerpt(of: url) == nil)   // no text layer
+        let text = try #require(await ContentReader.read(url))
+        #expect(text.localizedCaseInsensitiveContains("leaver form"))
+    }
+
+    @Test("PDFs over the size limit aren't opened")
+    func pdfSizeLimit() throws {
+        let url = tmp.url.appendingPathComponent("big.pdf")
+        try Data(repeating: 0, count: 2_048).write(to: url)
+        #expect(ContentExtractor.isSmallEnough(url, limit: 4_096))
+        #expect(!ContentExtractor.isSmallEnough(url, limit: 1_024))
+        #expect(!ContentExtractor.isSmallEnough(tmp.url.appendingPathComponent("missing.pdf"), limit: 4_096))
+        #expect(ContentExtractor.maxPDFBytes >= 50 * 1024 * 1024)
     }
 
     @Test("Text files and PDFs with text read as before")

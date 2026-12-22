@@ -52,11 +52,13 @@ public struct AppleIntelligenceSuggester: FolderSuggester {
     /// folder previews, then the least likely folders (they come best first;
     /// at least two stay), then the excerpt.
     static func fit(_ file: FileSample, _ folders: [FolderProfile], budget: Int,
-                    measure: @Sendable (String) async throws -> Int) async -> (file: FileSample, folders: [FolderProfile]) {
+                    measure: @Sendable (String) async throws -> Int,
+                    render: (FileSample, [FolderProfile]) -> String = prompt(for:existingFolders:))
+        async -> (file: FileSample, folders: [FolderProfile]) {
         var file = file
         var folders = folders
         func fits() async -> Bool {
-            ((try? await measure(prompt(for: file, existingFolders: folders))) ?? .max) <= budget
+            ((try? await measure(render(file, folders))) ?? .max) <= budget
         }
         if await fits() { return (file, folders) }
         folders = folders.map { FolderProfile(name: $0.name, sampleNames: $0.sampleNames, sites: $0.sites) }
@@ -72,19 +74,27 @@ public struct AppleIntelligenceSuggester: FolderSuggester {
         return (file, folders)
     }
 
-    /// The question fitted to the model's context: its real token count on
-    /// macOS 26.4 and later, a cautious estimate before.
-    private static func fitted(_ file: FileSample, _ folders: [FolderProfile], instructions: String,
-                               schema: GenerationSchema) async -> (file: FileSample, folders: [FolderProfile]) {
+    /// The double-check question trimmed the same way: its one folder's
+    /// previews, then the excerpt.
+    static func fitConfirm(_ file: FileSample, _ folder: FolderProfile, budget: Int,
+                           measure: @Sendable (String) async throws -> Int) async -> (file: FileSample, folder: FolderProfile) {
+        let fitted = await fit(file, [folder], budget: budget, measure: measure) { file, folders in
+            confirmPrompt(for: file, folder: folders.first ?? folder)
+        }
+        return (fitted.file, fitted.folders.first ?? folder)
+    }
+
+    /// How many tokens a question may use, and how to count them: the real
+    /// count on macOS 26.4 and later, a cautious estimate before.
+    static func budget(instructions: String, schema: GenerationSchema) async
+        -> (tokens: Int, measure: @Sendable (String) async throws -> Int) {
         let model = SystemLanguageModel.default
         if #available(macOS 26.4, *) {
             let fixed = ((try? await model.tokenCount(for: Instructions(instructions))) ?? 1_000)
                 + ((try? await model.tokenCount(for: schema)) ?? 1_000)
-            return await fit(file, folders, budget: model.contextSize - fixed - answerReserve) { prompt in
-                try await model.tokenCount(for: prompt)
-            }
+            return (model.contextSize - fixed - answerReserve, { try await model.tokenCount(for: $0) })
         }
-        return await fit(file, folders, budget: model.contextSize - 2_500) { $0.utf8.count / 2 }
+        return (model.contextSize - 2_500, { $0.utf8.count / 2 })
     }
 
     private static func choiceSchema(_ names: [String]) throws -> GenerationSchema {
@@ -119,8 +129,8 @@ public struct AppleIntelligenceSuggester: FolderSuggester {
     /// names or "none of these", so it can't invent a near-miss name.
     public func chooseExisting(for file: FileSample, among folders: [FolderProfile]) async throws -> FolderChoice {
         let offered = folders.filter { $0.name != Self.noneOfThese }
-        let (file, fitting) = await Self.fitted(file, offered, instructions: Self.chooseInstructions,
-                                                schema: try Self.choiceSchema(offered.map(\.name)))
+        let budget = await Self.budget(instructions: Self.chooseInstructions, schema: try Self.choiceSchema(offered.map(\.name)))
+        let (file, fitting) = await Self.fit(file, offered, budget: budget.tokens, measure: budget.measure)
         let names = fitting.map(\.name)
         let schema = try Self.choiceSchema(names)
         // A fresh session per question: no file can influence the answer for another.
@@ -135,8 +145,8 @@ public struct AppleIntelligenceSuggester: FolderSuggester {
     }
 
     public func proposeNewFolder(for file: FileSample, existingFolders: [FolderProfile]) async throws -> FolderProposal {
-        let (file, fitting) = await Self.fitted(file, existingFolders, instructions: Self.newFolderInstructions,
-                                                schema: NewFolderAnswer.generationSchema)
+        let budget = await Self.budget(instructions: Self.newFolderInstructions, schema: NewFolderAnswer.generationSchema)
+        let (file, fitting) = await Self.fit(file, existingFolders, budget: budget.tokens, measure: budget.measure)
         let session = LanguageModelSession(instructions: Self.newFolderInstructions)
         let answer = try await Self.respond {
             try await session.respond(to: Self.prompt(for: file, existingFolders: fitting),
@@ -151,6 +161,8 @@ public struct AppleIntelligenceSuggester: FolderSuggester {
     }
 
     public func confirm(_ file: FileSample, belongsIn folder: FolderProfile) async throws -> Bool? {
+        let budget = await Self.budget(instructions: Self.confirmInstructions, schema: Verdict.generationSchema)
+        let (file, folder) = await Self.fitConfirm(file, folder, budget: budget.tokens, measure: budget.measure)
         let session = LanguageModelSession(instructions: Self.confirmInstructions)
         return try await Self.respond {
             try await session.respond(to: Self.confirmPrompt(for: file, folder: folder),
