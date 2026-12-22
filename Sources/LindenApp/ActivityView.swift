@@ -34,6 +34,7 @@ struct ActivityView: View {
                     TableColumn("") { entry in
                         if entry.status == .applied {
                             Button("Undo") { undo(entry) }
+                                .disabled(model.isInProgress(entry.id))
                         } else {
                             Text("Undone").foregroundStyle(.secondary)
                         }

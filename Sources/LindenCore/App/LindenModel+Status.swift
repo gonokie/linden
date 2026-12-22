@@ -53,3 +53,8 @@ extension LindenModel {
         return "\(state) · \(waiting) \(waiting == 1 ? "suggestion" : "suggestions") waiting"
     }
 }
+
+extension LindenModel {
+    /// Whether an Undo or an approval for this entry or suggestion is running.
+    public func isInProgress(_ id: UUID) -> Bool { inProgress.contains(id) }
+}

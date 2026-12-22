@@ -64,7 +64,7 @@ struct SuggestionsView: View {
                 if !suggestions.isEmpty {
                     Section {
                         ForEach(suggestions) { suggestion in
-                            SuggestionRow(suggestion: suggestion,
+                            SuggestionRow(suggestion: suggestion, isBusy: model.isInProgress(suggestion.id),
                                           onQuickLook: { quickLook = model.locate(suggestion.source) },
                                           onApprove: { Task { await model.approve([suggestion.id], in: folderID) } },
                                           onDismiss: { model.dismiss(suggestion.id, in: folderID) })
@@ -74,7 +74,8 @@ struct SuggestionsView: View {
                         HStack {
                             Text("\(suggestions.count) suggestions")
                             Spacer()
-                            let confident = suggestions.filter { $0.confidence == .high }.map(\.id)
+                            let confident = suggestions.filter { $0.confidence == .high && !model.isInProgress($0.id) }
+                                .map(\.id)
                             Button("Approve \(confident.count) High-Confidence") {
                                 Task { await model.approve(confident, in: folderID) }
                             }
@@ -100,6 +101,8 @@ struct SuggestionsView: View {
 
 struct SuggestionRow: View {
     let suggestion: Suggestion
+    /// Approving is under way: don't offer to approve or dismiss it again.
+    let isBusy: Bool
     let onQuickLook: () -> Void
     let onApprove: () -> Void
     let onDismiss: () -> Void
@@ -123,8 +126,8 @@ struct SuggestionRow: View {
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
                 .help("Look at this file before deciding")
-            Button("Dismiss", action: onDismiss)
-            Button("Approve", action: onApprove).buttonStyle(.borderedProminent)
+            Button("Dismiss", action: onDismiss).disabled(isBusy)
+            Button("Approve", action: onApprove).buttonStyle(.borderedProminent).disabled(isBusy)
         }
     }
 

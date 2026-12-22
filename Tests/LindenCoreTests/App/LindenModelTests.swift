@@ -192,4 +192,24 @@ struct LindenModelTests {
 
         #expect(await model.undo(entry.id) == .notApplied)
     }
+
+    @Test("Clicking Undo again while it's still running is ignored, not reported as an error")
+    func doubleClickUndo() async throws {
+        let model = makeModel()
+        model.addFolder(fixture.root)
+        let folderID = try #require(model.folders.first?.id)
+        fixture.rules.forEach { model.saveRule($0, in: folderID) }
+        let file = try fixture.write("a.pdf")
+        _ = await model.execute(try model.preview(folderID))
+        let entry = try #require(model.activity.first)
+
+        let first = Task { await model.undo(entry.id) }
+        await Task.yield()
+        #expect(model.isInProgress(entry.id))
+        #expect(await model.undo(entry.id) == nil)
+        #expect(await first.value == nil)
+        #expect(!model.isInProgress(entry.id))
+        #expect(fixture.exists(file))
+        #expect(model.activity.first?.status == .undone)
+    }
 }
