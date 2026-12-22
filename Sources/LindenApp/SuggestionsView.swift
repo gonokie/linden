@@ -29,7 +29,13 @@ struct SuggestionsView: View {
             }
         }
         .navigationTitle("Suggestions")
-        .onAppear { if folderID == nil { folderID = model.folders.first?.id } }
+        .onAppear { keepFolderSelected(model.folders.map(\.id)) }
+        .onChange(of: model.folders.map(\.id)) { _, ids in keepFolderSelected(ids) }
+    }
+
+    /// The picker shows a folder that still exists, even after one is removed.
+    private func keepFolderSelected(_ ids: [WatchedFolder.ID]) {
+        if folderID.map(ids.contains) != true { folderID = ids.first }
     }
 
     private var content: some View {
@@ -55,7 +61,7 @@ struct SuggestionsView: View {
                         guard let folderID else { return }
                         Task { await model.findSuggestions(in: folderID) }
                     }
-                    .disabled(folderID == nil || model.isFindingSuggestions)
+                    .disabled(folderID.map(model.isFinding) ?? true)
                 }
             }
 
