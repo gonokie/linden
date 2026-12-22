@@ -51,6 +51,29 @@ struct AppleIntelligenceSuggesterTests {
         #expect(AppleIntelligenceSuggester.prompt(for: tight.file, existingFolders: tight.folders).count <= 600)
     }
 
+    @Test("The double-check question is trimmed to fit too: the folder's previews, then the excerpt")
+    func confirmFitsTheModel() async {
+        let measure: @Sendable (String) async -> Int = { $0.count }
+        let folder = FolderProfile(name: "Recipes", sampleNames: ["cake.txt"],
+                                   contentHints: [String(repeating: "h", count: 1_000)])
+        let file = FileSample(name: "f.txt", kind: .document, size: 1, created: fixedNow, excerpt: String(repeating: "e", count: 2_000))
+
+        let roomy = await AppleIntelligenceSuggester.fitConfirm(file, folder, budget: 100_000, measure: measure)
+        #expect(roomy.file == file && roomy.folder == folder)
+
+        let tight = await AppleIntelligenceSuggester.fitConfirm(file, folder, budget: 600, measure: measure)
+        #expect(tight.folder.name == "Recipes" && tight.folder.contentHints.isEmpty)
+        #expect((tight.file.excerpt?.count ?? 0) < 2_000)
+        #expect(AppleIntelligenceSuggester.confirmPrompt(for: tight.file, folder: tight.folder).count <= 600)
+    }
+
+    @Test("Each question's budget leaves room in the model's context for the instructions and the answer")
+    func budgetLeavesRoom() async {
+        let budget = await AppleIntelligenceSuggester.budget(instructions: "Sort files.", schema: Verdict.generationSchema)
+        #expect(budget.tokens > 0)
+        #expect(budget.tokens <= SystemLanguageModel.default.contextSize - AppleIntelligenceSuggester.answerReserve)
+    }
+
     @Test("A file can't close the excerpt block early or fake one in its name")
     func delimitersStripped() {
         let prompt = AppleIntelligenceSuggester.prompt(for: sample, existingFolders: [])

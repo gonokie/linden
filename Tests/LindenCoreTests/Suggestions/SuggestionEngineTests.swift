@@ -137,6 +137,21 @@ struct SuggestionEngineTests {
         #expect(suggestion.folderName == "Recipes" && suggestion.isNewFolder)
     }
 
+    @Test("A remembered answer stops saying New folder once that folder exists")
+    func rememberedNewFolderNowExists() async throws {
+        try fixture.write("cake.txt", "Chocolate cake recipe")
+        let suggester = ScriptedSuggester { _, _ in FolderProposal(folder: "Recipes", confidence: .medium, reason: "") }
+        let engine = SuggestionEngine(suggester: suggester, index: try SuggestionIndex.inMemory())
+        #expect(try await engine.suggest(root: fixture.root, rules: fixture.rules).suggestions.first?.isNewFolder == true)
+
+        try FileManager.default.createDirectory(at: fixture.root.appendingPathComponent("Recipes"),
+                                                withIntermediateDirectories: false)
+        let remembered = try #require(try await engine.suggest(root: fixture.root, rules: fixture.rules).suggestions.first)
+        #expect(suggester.asked.count == 1)
+        #expect(remembered.folderName == "Recipes")
+        #expect(!remembered.isNewFolder)
+    }
+
     @Test("Hostile or broken folder names from the model are refused, never used",
           arguments: ["../../.ssh", "/etc", ".hidden", "~", "a/b", "", "evil\u{202E}txt", String(repeating: "x", count: 200)])
     func refusesHostileNames(name: String) async throws {

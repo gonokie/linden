@@ -14,6 +14,14 @@ enum ContentExtractor {
     /// Characters of text kept per file.
     static let defaultLimit = 1_500
     private static let maxPDFPages = 3
+    /// PDFs larger than this aren't opened, for their text or as scans.
+    static let maxPDFBytes: Int64 = 100 * 1024 * 1024
+
+    /// A regular file no larger than `limit`.
+    static func isSmallEnough(_ url: URL, limit: Int64) -> Bool {
+        guard let info = try? FileInfo.read(url) else { return false }
+        return info.type == .regularFile && info.size <= limit
+    }
 
     static func excerpt(of url: URL, limit: Int = defaultLimit) -> String? {
         guard let type = UTType(filenameExtension: url.pathExtension.lowercased()) else { return nil }
@@ -41,7 +49,8 @@ enum ContentExtractor {
     }
 
     private static func pdfText(_ url: URL) -> String? {
-        guard let document = PDFDocument(url: url), !document.isLocked else { return nil }
+        guard isSmallEnough(url, limit: maxPDFBytes),
+              let document = PDFDocument(url: url), !document.isLocked else { return nil }
         let pages = (0..<min(document.pageCount, maxPDFPages)).compactMap { document.page(at: $0)?.string }
         return pages.isEmpty ? nil : pages.joined(separator: "\n")
     }

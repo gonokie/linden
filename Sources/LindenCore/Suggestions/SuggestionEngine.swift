@@ -285,7 +285,9 @@ public struct SuggestionEngine: Sendable {
         let folder = try PathConfinement.destination(root: root, folderName: decision.folderName)
         var isDirectory: ObjCBool = false
         let exists = FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDirectory) && isDirectory.boolValue
-        let isNew = decision.isNew || !exists
+        // From the disk today, not the answer: a remembered "new" folder may
+        // have been made since (by approving another file into it).
+        let isNew = !exists
         let confidence = isNew ? min(decision.confidence, .medium) : decision.confidence
         var suggestions: [Suggestion] = []
         var claiming = claimed
