@@ -203,10 +203,13 @@ struct LindenModelTests {
         _ = await model.execute(try model.preview(folderID))
         let entry = try #require(model.activity.first)
 
+        // The main actor runs these in order: the second click comes while
+        // the first waits for the file to move.
         let first = Task { await model.undo(entry.id) }
-        await Task.yield()
-        #expect(model.isInProgress(entry.id))
-        #expect(await model.undo(entry.id) == nil)
+        let second = Task { (model.isInProgress(entry.id), await model.undo(entry.id)) }
+        let (wasRunning, secondResult) = await second.value
+        #expect(wasRunning)
+        #expect(secondResult == nil)
         #expect(await first.value == nil)
         #expect(!model.isInProgress(entry.id))
         #expect(fixture.exists(file))
