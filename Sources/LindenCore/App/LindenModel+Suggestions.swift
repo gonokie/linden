@@ -13,6 +13,14 @@ struct SettledFile: Hashable {
         path = suggestion.source.standardizedFileURL.path
         snapshot = suggestion.snapshot
     }
+
+    // Written out: Periphery doesn't count the synthesized versions as uses.
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.path == rhs.path && lhs.snapshot == rhs.snapshot }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(path)
+        hasher.combine(snapshot)
+    }
 }
 
 /// AI suggestions. Each folder has one run at a time: Find replaces the run
