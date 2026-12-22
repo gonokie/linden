@@ -55,7 +55,8 @@ struct LindenApp: App {
 
     var body: some Scene {
         // The main window is the primary interface (docs/OBJECTIVES.md #3).
-        WindowGroup("Linden", id: "main") {
+        // One window: Open Linden brings it forward instead of adding another.
+        Window("Linden", id: "main") {
             Group {
                 switch bootstrap.result {
                 case .success(let model):

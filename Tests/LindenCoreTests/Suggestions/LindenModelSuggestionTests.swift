@@ -101,6 +101,29 @@ struct LindenModelSuggestionTests {
         #expect(model.suggestions(for: id).isEmpty)
     }
 
+    @Test("Approving again while the first approval is still running moves nothing twice")
+    func doubleClickApprove() async throws {
+        let (model, id) = try makeModel(suggester: travel)
+        try fixture.write("flight.txt")
+        await model.findSuggestions(in: id)
+        let suggestion = try #require(model.suggestions(for: id).first)
+
+        // The main actor runs these in order: the second click comes while
+        // the first waits for the file to move.
+        let first = Task { await model.approve([suggestion.id], in: id) }
+        let second = Task {
+            let wasRunning = model.isInProgress(suggestion.id)
+            await model.approve([suggestion.id], in: id)
+            return wasRunning
+        }
+        #expect(await second.value)
+        await first.value
+        #expect(model.lastError == nil)
+        #expect(!model.isInProgress(suggestion.id))
+        #expect(model.activity.count == 1)
+        #expect(fixture.exists(fixture.root.appendingPathComponent("Travel/flight.txt")))
+    }
+
     @Test("Dismissing removes a suggestion without touching the file")
     func dismiss() async throws {
         let (model, id) = try makeModel(suggester: travel)

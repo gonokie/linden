@@ -19,6 +19,8 @@ public final class LindenModel {
     public private(set) var modelChoice: ModelChoice = .appleIntelligence
     public private(set) var capabilityProfile: ModelCapabilityProfile = .unavailable
     public private(set) var activity: [HistoryEntry] = []
+    /// Undos and approvals still running, so a second click doesn't repeat them.
+    public private(set) var inProgress: Set<UUID> = []
     public private(set) var isWatching = false
     /// Set when the saved config couldn't be read. Saving is then refused, so
     /// the damaged file stays available for recovery.
@@ -214,6 +216,8 @@ public final class LindenModel {
 
     /// Nil on success, otherwise why Undo was refused.
     public func undo(_ entryID: HistoryEntry.ID) async -> UndoError? {
+        guard inProgress.insert(entryID).inserted else { return nil }
+        defer { inProgress.remove(entryID) }
         let result: Result<Void, UndoError> = await service.perform { runner in
             Result { () throws(UndoError) in try runner.undo(entryID) }
         }
@@ -327,7 +331,9 @@ extension LindenModel {
     /// check, history, Undo) and clears them from the list.
     public func approve(_ suggestionIDs: [Suggestion.ID], in folderID: WatchedFolder.ID) async {
         guard let folder = folders.first(where: { $0.id == folderID }) else { return }
-        let ids = Set(suggestionIDs)
+        let ids = Set(suggestionIDs).subtracting(inProgress)
+        inProgress.formUnion(ids)
+        defer { inProgress.subtract(ids) }
         let steps = suggestions(for: folderID).filter { ids.contains($0.id) }.map { $0.plannedStep(root: folder.url) }
         guard !steps.isEmpty else { return }
         let report = await service.perform { runner in runner.execute(Plan(steps: steps)) }
