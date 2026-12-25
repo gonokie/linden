@@ -242,7 +242,7 @@ public final class HistoryStore {
 
     /// Removes every entry.
     public func deleteAll() throws {
-        try delete("DELETE FROM history")
+        _ = try delete("DELETE FROM history")
     }
 
     /// Runs a delete, then copies the WAL back into the database and empties
