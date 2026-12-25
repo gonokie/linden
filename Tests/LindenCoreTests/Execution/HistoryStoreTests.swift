@@ -12,7 +12,7 @@ func sampleEntry(original: String = "/w/a.pdf", result: String = "/w/Docs/a.pdf"
                  originalPath: original, resultPath: result,
                  snapshot: FileSnapshot(device: 16_777_234, inode: UInt64.max - 1, size: 42,
                                         modifiedNanoseconds: 1_700_000_000_123_456_789),
-                 createdFolders: ["/w/Docs"], status: .applied)
+                 createdFolders: ["/w/Docs"], status: .applied, originalFolder: "/w")
 }
 
 /// An entry with a caller-chosen id and run id, so prefix tests can plant
@@ -108,6 +108,34 @@ struct HistoryStoreTests {
         #expect(try store.entry(id: entry.id) == entry)
         #expect(try store.entry(reference: String(entry.id.uuidString.prefix(8))) == .found(entry))
         #expect(try store.entries(runID: entry.runID) == [entry])
+    }
+
+    @Test("History written before the original folder was kept is still read, and gains the column")
+    func upgradesVersionOne() throws {
+        let tmp = try TempDir()
+        let url = tmp.url.appendingPathComponent("history.sqlite")
+        let raw = try SQLiteDatabase(path: url.path)
+        try raw.executeScript("""
+            CREATE TABLE history (
+                id TEXT PRIMARY KEY, run_id TEXT NOT NULL, date REAL NOT NULL, rule_name TEXT NOT NULL,
+                kind TEXT NOT NULL, original_path TEXT NOT NULL, result_path TEXT NOT NULL,
+                device INTEGER NOT NULL, inode INTEGER NOT NULL, size INTEGER NOT NULL,
+                modified_ns INTEGER NOT NULL, created_folders TEXT NOT NULL, status TEXT NOT NULL);
+            CREATE INDEX history_date ON history(date DESC);
+            INSERT INTO history VALUES ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222',
+                0, 'PDFs', 'move', '/w/a.pdf', '/w/Docs/a.pdf', 1, 2, 3, 4, '[]', 'applied');
+            PRAGMA user_version = 1;
+            """)
+
+        let store = try HistoryStore(url: url)
+        #expect(try store.schemaVersion() == HistoryStore.currentSchemaVersion)
+        let old = try #require(try store.entries(limit: 10).first)
+        #expect(old.originalPath == "/w/a.pdf")
+        #expect(old.originalFolder == nil)
+
+        let new = sampleEntry()
+        try store.record(new)
+        #expect(try store.entry(id: new.id)?.originalFolder == "/w")
     }
 
     @Test("A history file from a newer Linden is refused, not read as is")

@@ -172,6 +172,12 @@ struct ExplanationsTests {
                 detail: nil
             ),
             Case(
+                explanation: UndoError.originalFolderMoved.explanation,
+                raw: String(describing: UndoError.originalFolderMoved),
+                rawName: "originalFolderMoved",
+                detail: nil
+            ),
+            Case(
                 explanation: io.explanation,
                 raw: String(describing: io),
                 rawName: "io",
