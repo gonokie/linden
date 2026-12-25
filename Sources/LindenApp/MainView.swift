@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import AppKit
+import Combine
 import LindenCore
 import SwiftUI
 
@@ -38,7 +39,9 @@ struct MainView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             model.retryRateLimitedFolders()
+            model.checkFolders()
         }
+        .onReceive(workspaceChanges) { _ in model.checkFolders() }
         .onReceive(NotificationCenter.default.publisher(for: .lindenShowSuggestions)) { _ in
             selection = .suggestions
         }
@@ -49,6 +52,15 @@ struct MainView: View {
         }
     }
 
+    /// Waking up, or a drive coming or going, can make a watched folder
+    /// appear or disappear without FSEvents saying a word.
+    private var workspaceChanges: AnyPublisher<Notification, Never> {
+        let center = NSWorkspace.shared.notificationCenter
+        return Publishers.MergeMany([NSWorkspace.didWakeNotification, NSWorkspace.didMountNotification,
+                                     NSWorkspace.didUnmountNotification].map { center.publisher(for: $0) })
+            .eraseToAnyPublisher()
+    }
+
     private var errorShown: Binding<Bool> {
         Binding(get: { model.lastError != nil }, set: { if !$0 { model.lastError = nil } })
     }
@@ -57,8 +69,7 @@ struct MainView: View {
         List(selection: $selection) {
             Section("Folders") {
                 ForEach(model.folders) { folder in
-                    Label(folder.url.lastPathComponent, systemImage: folder.isEnabled ? "folder.fill" : "folder")
-                        .foregroundStyle(folder.isEnabled ? .primary : .secondary)
+                    FolderRow(folder: folder, problem: model.availability(of: folder.id).problem)
                         .badge(model.suggestions(for: folder.id).count)
                         .help(folder.url.path)
                         .tag(SidebarSelection.folder(folder.id))
@@ -177,5 +188,29 @@ enum ScreenshotPage: String {
 
     static var current: ScreenshotPage? {
         ProcessInfo.processInfo.environment["LINDEN_SCREENSHOT_PAGE"].flatMap(ScreenshotPage.init(rawValue:))
+    }
+}
+
+/// A watched folder in the sidebar, with a warning when it can't be watched.
+private struct FolderRow: View {
+    let folder: WatchedFolder
+    let problem: String?
+
+    var body: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(folder.url.lastPathComponent)
+                if let problem {
+                    Text(problem).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        } icon: {
+            if problem != nil {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            } else {
+                Image(systemName: folder.isEnabled ? "folder.fill" : "folder")
+            }
+        }
+        .foregroundStyle(folder.isEnabled && problem == nil ? .primary : .secondary)
     }
 }
