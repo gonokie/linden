@@ -61,17 +61,23 @@ public final class HistoryStore {
     private static let columns = "id, run_id, date, rule_name, kind, original_path, result_path, "
         + "device, inode, size, modified_ns, created_folders, status"
 
+    /// Pruned and cleared history holds file names the user wanted gone:
+    /// overwrite removed rows instead of leaving them in free space.
+    private static let secureDelete = "PRAGMA secure_delete = ON"
+
     /// Opens (creating if needed) the store at `url`. The containing folder
     /// is created readable by the owner only.
     public init(url: URL) throws {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
                                                 attributes: [.posixPermissions: 0o700])
         database = try SQLiteDatabase(path: url.path)
+        try database.execute(Self.secureDelete)
         try migrate()
     }
 
     private init(database: SQLiteDatabase) throws {
         self.database = database
+        try database.execute(Self.secureDelete)
         try migrate()
     }
 
@@ -225,6 +231,28 @@ public final class HistoryStore {
         case 1: return try .found(entries(runID: runIDs[0]))
         default: return .ambiguous
         }
+    }
+
+    /// Removes entries recorded before `date`, applied or undone, and
+    /// returns how many. Removed rows are overwritten on disk.
+    @discardableResult
+    public func deleteEntries(before date: Date) throws -> Int {
+        try delete("DELETE FROM history WHERE date < ?", [.real(date.timeIntervalSinceReferenceDate)])
+    }
+
+    /// Removes every entry.
+    public func deleteAll() throws {
+        try delete("DELETE FROM history")
+    }
+
+    /// Runs a delete, then copies the WAL back into the database and empties
+    /// it, so the removed rows don't survive in the WAL file either.
+    private func delete(_ sql: String, _ parameters: [SQLiteValue] = []) throws -> Int {
+        try database.execute(sql, parameters)
+        guard case .integer(let count) = try database.query("SELECT changes()").first?.first else { return 0 }
+        let removed = Int(count)
+        if removed > 0 { try database.query("PRAGMA wal_checkpoint(TRUNCATE)") }
+        return removed
     }
 
     public func markUndone(id: UUID) throws {

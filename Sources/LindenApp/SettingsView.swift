@@ -55,6 +55,8 @@ struct SettingsView: View {
             capabilitySection
 
             hardwareProfilesSection
+
+            HistorySettingsSection(model: model)
         }
         .formStyle(.grouped)
         .frame(width: 540, height: 600)

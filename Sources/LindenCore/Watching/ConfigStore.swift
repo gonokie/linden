@@ -8,14 +8,18 @@ enum ConfigStoreError: Error, Equatable, Sendable {
     case newerVersion(Int)
 }
 
-/// Everything persisted in `config.json`: watched folders and the chosen AI model.
+/// Everything persisted in `config.json`: watched folders, the chosen AI
+/// model, and how long history is kept.
 public struct AppConfig: Equatable, Sendable {
     var folders: [WatchedFolder]
     public var modelChoice: ModelChoice
+    public var historyRetention: HistoryRetention
 
-    init(folders: [WatchedFolder] = [], modelChoice: ModelChoice = .appleIntelligence) {
+    init(folders: [WatchedFolder] = [], modelChoice: ModelChoice = .appleIntelligence,
+         historyRetention: HistoryRetention = .standard) {
         self.folders = folders
         self.modelChoice = modelChoice
+        self.historyRetention = historyRetention
     }
 }
 
@@ -32,6 +36,7 @@ public struct ConfigStore: Sendable {
         var version: Int
         var folders: [WatchedFolder]
         var modelChoice: ModelChoice?
+        var historyRetention: HistoryRetention?
     }
 
     private struct VersionOnly: Decodable { var version: Int }
@@ -44,7 +49,8 @@ public struct ConfigStore: Sendable {
         let version = try JSONDecoder().decode(VersionOnly.self, from: data).version
         guard version <= Self.currentVersion else { throw ConfigStoreError.newerVersion(version) }
         let file = try JSONDecoder().decode(File.self, from: data)
-        return AppConfig(folders: file.folders, modelChoice: file.modelChoice ?? .appleIntelligence)
+        return AppConfig(folders: file.folders, modelChoice: file.modelChoice ?? .appleIntelligence,
+                         historyRetention: file.historyRetention ?? .standard)
     }
 
     /// Writes atomically (a crash leaves the old file intact), readable and
@@ -55,7 +61,8 @@ public struct ConfigStore: Sendable {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         let file = File(version: Self.currentVersion, folders: config.folders,
-                        modelChoice: config.modelChoice == .appleIntelligence ? nil : config.modelChoice)
+                        modelChoice: config.modelChoice == .appleIntelligence ? nil : config.modelChoice,
+                        historyRetention: config.historyRetention == .standard ? nil : config.historyRetention)
         let data = try encoder.encode(file)
         try data.write(to: url, options: [.atomic])
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)

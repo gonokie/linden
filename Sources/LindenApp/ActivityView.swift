@@ -8,6 +8,7 @@ import SwiftUI
 struct ActivityView: View {
     let model: LindenModel
     @State private var undoProblem: String?
+    @State private var confirmingClear = false
 
     var body: some View {
         Group {
@@ -44,6 +45,17 @@ struct ActivityView: View {
             }
         }
         .navigationTitle("Activity")
+        .toolbar {
+            Button("Clear History…", systemImage: "trash") { confirmingClear = true }
+                .help("Forget every change Linden has made")
+                .disabled(model.activity.isEmpty)
+        }
+        .confirmationDialog("Clear all history?", isPresented: $confirmingClear) {
+            Button("Clear History", role: .destructive) { model.clearHistory() }
+        } message: {
+            Text("Linden forgets every change it has made. Files stay where they are, "
+                 + "but these changes can no longer be undone.")
+        }
         .alert("Can't undo", isPresented: Binding(get: { undoProblem != nil }, set: { if !$0 { undoProblem = nil } })) {
             Button("OK") { undoProblem = nil }
         } message: {
