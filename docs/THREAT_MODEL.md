@@ -29,7 +29,7 @@
 | Concurrent changes | File edited or replaced between plan and execute | `FileSnapshot` (device, inode, size, nanosecond mtime) taken at planning and re-checked right before acting and before Undo |
 | Destination races | A file appears at the destination after planning | Moves use `renamex_np(RENAME_EXCL)` (atomic, fails if it exists); cross-volume copies use `COPYFILE_EXCL`. Linden never overwrites |
 | Link swaps | A destination folder is replaced by a symbolic link after planning | Every existing folder between the boundary and the destination is checked with `lstat` before moving |
-| History privacy | History reveals file names and folders | SQLite file is `0600` in a `0700` folder under Application Support; never leaves the Mac |
+| History privacy | History reveals file names and folders | SQLite file is `0600` in a `0700` folder under Application Support; never leaves the Mac; kept 90 days by default (adjustable, or Forever), pruned at launch and daily, and clearable from Activity; removed rows are overwritten (`secure_delete`) and the WAL is truncated |
 | Unrecorded changes | A move succeeds but history can't be written, so it can't be undone | The move is reverted and reported as a failure |
 
 ## Known gaps (tracked)

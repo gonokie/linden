@@ -44,7 +44,9 @@ were added afterwards. **[Download the latest release](https://github.com/gonoki
   existing folders or a new one. Files of a kind that belongs together, such
   as CVs, invoices, payslips or tickets, go to the same folder.
 - **Every change can be undone.** Linden keeps a history of every move and
-  every file sent to the Trash, and never overwrites a file.
+  every file sent to the Trash, and never overwrites a file. History is kept
+  for 90 days by default (you can change it, or keep it forever) and can be
+  cleared from Activity.
 - **A real Mac app,** with a menu bar item and a `linden` command-line tool
   for scripts.
 

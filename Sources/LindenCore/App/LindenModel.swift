@@ -19,6 +19,8 @@ public final class LindenModel {
     public private(set) var modelChoice: ModelChoice = .appleIntelligence
     public private(set) var capabilityProfile: ModelCapabilityProfile = .unavailable
     public private(set) var activity: [HistoryEntry] = []
+    /// How long history is kept before it's pruned.
+    public internal(set) var historyRetention: HistoryRetention = .standard
     /// Undos and approvals still running, so a second click doesn't repeat them.
     public internal(set) var inProgress: Set<UUID> = []
     public private(set) var isWatching = false
@@ -38,8 +40,8 @@ public final class LindenModel {
     public internal(set) var rateLimitedFolders: Set<WatchedFolder.ID> = []
     var suggestionResults: [WatchedFolder.ID: SuggestionResult] = [:]
 
-    @ObservationIgnored private let config: ConfigStore
-    @ObservationIgnored private let history: HistoryStore
+    @ObservationIgnored let config: ConfigStore
+    @ObservationIgnored let history: HistoryStore
     @ObservationIgnored let service: AutomationService
     @ObservationIgnored var suggester: (any FolderSuggester)?
     @ObservationIgnored private let suggesterFactory: SuggesterFactory?
@@ -59,7 +61,8 @@ public final class LindenModel {
     public init(config: ConfigStore, history: HistoryStore, service: AutomationService,
                 suggester: (any FolderSuggester)? = nil, suggesterUnavailableReason: String? = nil,
                 suggesterFactory: SuggesterFactory? = nil,
-                suggestionIndex: SuggestionIndex? = nil, preparationDelay: Duration = .seconds(5)) {
+                suggestionIndex: SuggestionIndex? = nil, preparationDelay: Duration = .seconds(5),
+                pruneInterval: Duration = .seconds(24 * 60 * 60)) {
         self.config = config
         self.history = history
         self.service = service
@@ -70,6 +73,7 @@ public final class LindenModel {
             let loaded = try config.loadConfig()
             folders = loaded.folders
             modelChoice = loaded.modelChoice
+            historyRetention = loaded.historyRetention
         } catch {
             configError = "Linden couldn't read its settings at \(config.url.path) (\(error)). "
                 + "Changes won't be saved until the file is fixed or removed."
@@ -83,7 +87,8 @@ public final class LindenModel {
             capabilityProfile = suggester == nil ? .unavailable : .appleIntelligence
         }
         service.setFolders(folders)
-        refreshActivity()
+        pruneHistory()
+        schedulePruning(every: pruneInterval)
     }
 
     /// Where settings and history live: ~/Library/Application Support/Linden,
@@ -197,7 +202,7 @@ public final class LindenModel {
             return false
         }
         do {
-            try config.save(AppConfig(folders: newFolders, modelChoice: modelChoice))
+            try config.save(AppConfig(folders: newFolders, modelChoice: modelChoice, historyRetention: historyRetention))
         } catch {
             lastError = "Couldn't save settings: \(error.localizedDescription)"
             return false
@@ -251,7 +256,7 @@ extension LindenModel {
     public func selectModel(_ choice: ModelChoice) -> Bool {
         if let configError { lastError = configError; return false }
         do {
-            try config.save(AppConfig(folders: folders, modelChoice: choice))
+            try config.save(AppConfig(folders: folders, modelChoice: choice, historyRetention: historyRetention))
         } catch {
             lastError = "Couldn't save settings: \(error.localizedDescription)"
             return false
