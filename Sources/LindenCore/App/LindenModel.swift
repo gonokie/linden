@@ -21,6 +21,8 @@ public final class LindenModel {
     public private(set) var activity: [HistoryEntry] = []
     /// How long history is kept before it's pruned.
     public internal(set) var historyRetention: HistoryRetention = .standard
+    /// Watched folders that can't be watched right now, and why.
+    var unavailableFolders: [WatchedFolder.ID: FolderAvailability] = [:]
     /// Undos and approvals still running, so a second click doesn't repeat them.
     public internal(set) var inProgress: Set<UUID> = []
     public private(set) var isWatching = false
@@ -86,6 +88,7 @@ public final class LindenModel {
                 ? (suggesterUnavailableReason ?? "AI suggestions aren't available.") : nil
             capabilityProfile = suggester == nil ? .unavailable : .appleIntelligence
         }
+        checkFolders()
         service.setFolders(folders)
         pruneHistory()
         schedulePruning(every: pruneInterval)
@@ -148,7 +151,9 @@ public final class LindenModel {
             lastError = "Linden is already watching \(url.lastPathComponent)."
             return false
         }
-        return commit(folders + [WatchedFolder(url: url.standardizedFileURL, rules: [])])
+        let standardized = url.standardizedFileURL
+        return commit(folders + [WatchedFolder(url: standardized, rules: [],
+                                               bookmark: FolderAvailability.bookmark(for: standardized))])
     }
 
     public func removeFolder(_ id: WatchedFolder.ID) {
@@ -196,7 +201,7 @@ public final class LindenModel {
     }
 
     @discardableResult
-    private func commit(_ newFolders: [WatchedFolder]) -> Bool {
+    func commit(_ newFolders: [WatchedFolder]) -> Bool {
         if let configError {
             lastError = configError
             return false

@@ -10,12 +10,15 @@ public struct WatchedFolder: Codable, Hashable, Identifiable, Sendable {
     public var url: URL
     public var rules: [Rule]
     public var isEnabled: Bool
+    /// Finds the folder again if it's renamed or moved (see `FolderAvailability`).
+    public var bookmark: Data?
 
-    public init(id: UUID = UUID(), url: URL, rules: [Rule], isEnabled: Bool = true) {
+    public init(id: UUID = UUID(), url: URL, rules: [Rule], isEnabled: Bool = true, bookmark: Data? = nil) {
         self.id = id
         self.url = url
         self.rules = rules
         self.isEnabled = isEnabled
+        self.bookmark = bookmark
     }
 
     /// True when an enabled rule can start matching just because time passed,

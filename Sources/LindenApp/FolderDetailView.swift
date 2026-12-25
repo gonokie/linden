@@ -19,6 +19,8 @@ struct FolderDetailView: View {
 
     var body: some View {
         Form {
+            UnavailableFolderSection(model: model, folder: folder)
+
             Section {
                 LabeledContent("Folder") {
                     Text((folder.url.path as NSString).abbreviatingWithTildeInPath)

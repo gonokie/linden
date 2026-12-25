@@ -63,6 +63,8 @@ extension LindenModel {
     /// Something changed in a watched folder: prepare its suggestions once
     /// it has been quiet for `preparationDelay`.
     public func folderChanged(_ root: URL) {
+        // The change may be the folder itself going away.
+        checkFolders()
         let path = FolderAutomation.canonicalPath(root)
         guard let folder = folders.first(where: { $0.isEnabled && FolderAutomation.canonicalPath($0.url) == path }) else { return }
         schedulePreparation(folder.id)
