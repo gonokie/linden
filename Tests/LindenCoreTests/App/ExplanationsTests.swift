@@ -133,51 +133,16 @@ struct ExplanationsTests {
 
     @Test("Every UndoError reads as a plain phrase, not a raw enum name")
     func undoErrors() {
-        let io = UndoError.io("the original folder could not be created")
-        let cases: [Case] = [
-            Case(
-                explanation: UndoError.notFound.explanation,
-                raw: String(describing: UndoError.notFound),
-                rawName: "notFound",
-                detail: nil
-            ),
-            Case(
-                explanation: UndoError.notApplied.explanation,
-                raw: String(describing: UndoError.notApplied),
-                rawName: "notApplied",
-                detail: nil
-            ),
-            Case(
-                explanation: UndoError.fileMissing.explanation,
-                raw: String(describing: UndoError.fileMissing),
-                rawName: "fileMissing",
-                detail: nil
-            ),
-            Case(
-                explanation: UndoError.fileChanged.explanation,
-                raw: String(describing: UndoError.fileChanged),
-                rawName: "fileChanged",
-                detail: nil
-            ),
-            Case(
-                explanation: UndoError.originalOccupied.explanation,
-                raw: String(describing: UndoError.originalOccupied),
-                rawName: "originalOccupied",
-                detail: nil
-            ),
-            Case(
-                explanation: UndoError.originalFolderMissing.explanation,
-                raw: String(describing: UndoError.originalFolderMissing),
-                rawName: "originalFolderMissing",
-                detail: nil
-            ),
-            Case(
-                explanation: io.explanation,
-                raw: String(describing: io),
-                rawName: "io",
-                detail: "the original folder could not be created"
-            ),
+        let plain: [(UndoError, String)] = [
+            (.notFound, "notFound"), (.notApplied, "notApplied"), (.fileMissing, "fileMissing"),
+            (.fileChanged, "fileChanged"), (.originalOccupied, "originalOccupied"),
+            (.originalFolderMissing, "originalFolderMissing"), (.originalFolderMoved, "originalFolderMoved"),
         ]
+        let io = UndoError.io("the original folder could not be created")
+        let cases = plain.map { error, name in
+            Case(explanation: error.explanation, raw: String(describing: error), rawName: name, detail: nil)
+        } + [Case(explanation: io.explanation, raw: String(describing: io), rawName: "io",
+                  detail: "the original folder could not be created")]
         expectReadable(cases)
     }
 }

@@ -21,9 +21,14 @@ public struct HistoryEntry: Hashable, Sendable, Identifiable {
     /// Folders created for this move, outermost first; Undo removes them if empty.
     public let createdFolders: [String]
     public var status: Status
+    /// The real path (links resolved) of the folder the file came from, when
+    /// the change was made. Undo refuses if that folder now resolves
+    /// elsewhere. Nil for entries recorded before Linden kept it.
+    public let originalFolder: String?
 
     public init(id: UUID, runID: UUID, date: Date, ruleName: String, kind: Kind, originalPath: String,
-                resultPath: String, snapshot: FileSnapshot, createdFolders: [String], status: Status) {
+                resultPath: String, snapshot: FileSnapshot, createdFolders: [String], status: Status,
+                originalFolder: String? = nil) {
         self.id = id
         self.runID = runID
         self.date = date
@@ -34,6 +39,7 @@ public struct HistoryEntry: Hashable, Sendable, Identifiable {
         self.snapshot = snapshot
         self.createdFolders = createdFolders
         self.status = status
+        self.originalFolder = originalFolder
     }
 }
 
@@ -53,13 +59,13 @@ enum HistoryStoreError: Error, Equatable, CustomStringConvertible {
 /// Persists history in SQLite. Schema changes are numbered migrations,
 /// tracked with `PRAGMA user_version`.
 public final class HistoryStore {
-    static let currentSchemaVersion = 1
+    static let currentSchemaVersion = 2
     private let database: SQLiteDatabase
 
     /// Read by name, in this order, so a column added by a later migration
     /// can't shift what `decode` reads.
     private static let columns = "id, run_id, date, rule_name, kind, original_path, result_path, "
-        + "device, inode, size, modified_ns, created_folders, status"
+        + "device, inode, size, modified_ns, created_folders, status, original_folder"
 
     /// Opens (creating if needed) the store at `url`. The containing folder
     /// is created readable by the owner only.
@@ -112,6 +118,8 @@ public final class HistoryStore {
             );
             CREATE INDEX history_date ON history(date DESC);
             """,
+            // Older entries keep NULL: Undo still checks their folder isn't a link.
+            2: "ALTER TABLE history ADD COLUMN original_folder TEXT;",
         ]
         var version = try schemaVersion()
         guard version <= Self.currentSchemaVersion else { throw HistoryStoreError.newerVersion(version) }
@@ -130,14 +138,14 @@ public final class HistoryStore {
         let folders = String(bytes: try JSONEncoder().encode(entry.createdFolders), encoding: .utf8) ?? "[]"
         try database.execute("""
             INSERT INTO history (id, run_id, date, rule_name, kind, original_path, result_path,
-                                 device, inode, size, modified_ns, created_folders, status)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                 device, inode, size, modified_ns, created_folders, status, original_folder)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, [
                 .text(entry.id.uuidString), .text(entry.runID.uuidString), .real(entry.date.timeIntervalSinceReferenceDate),
                 .text(entry.ruleName), .text(entry.kind.rawValue), .text(entry.originalPath), .text(entry.resultPath),
                 .integer(Int64(bitPattern: entry.snapshot.device)), .integer(Int64(bitPattern: entry.snapshot.inode)),
                 .integer(entry.snapshot.size), .integer(entry.snapshot.modifiedNanoseconds),
-                .text(folders), .text(entry.status.rawValue),
+                .text(folders), .text(entry.status.rawValue), entry.originalFolder.map(SQLiteValue.text) ?? .null,
             ])
     }
 
@@ -234,7 +242,7 @@ public final class HistoryStore {
 
     /// Column order matches `columns` above.
     private static func decode(_ row: [SQLiteValue]) -> HistoryEntry? {
-        guard row.count == 13,
+        guard row.count == 14,
               case .text(let id) = row[0], let id = UUID(uuidString: id),
               case .text(let runID) = row[1], let runID = UUID(uuidString: runID),
               case .real(let date) = row[2],
@@ -250,11 +258,12 @@ public final class HistoryStore {
               let createdFolders = try? JSONDecoder().decode([String].self, from: Data(folders.utf8)),
               case .text(let status) = row[12], let status = HistoryEntry.Status(rawValue: status)
         else { return nil }
+        let originalFolder: String? = if case .text(let folder) = row[13] { folder } else { nil }
         return HistoryEntry(
             id: id, runID: runID, date: Date(timeIntervalSinceReferenceDate: date), ruleName: ruleName, kind: kind,
             originalPath: original, resultPath: result,
             snapshot: FileSnapshot(device: UInt64(bitPattern: device), inode: UInt64(bitPattern: inode),
                                    size: size, modifiedNanoseconds: modified),
-            createdFolders: createdFolders, status: status)
+            createdFolders: createdFolders, status: status, originalFolder: originalFolder)
     }
 }

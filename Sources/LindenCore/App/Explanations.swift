@@ -39,6 +39,7 @@ extension UndoError {
         case .fileChanged: "the file was changed since, so Linden won't move it back"
         case .originalOccupied: "something else now has the original name"
         case .originalFolderMissing: "the original folder no longer exists"
+        case .originalFolderMoved: "the original folder was replaced by a link or now leads somewhere else"
         case .ambiguous: "more than one entry matches that prefix; use a longer prefix or the full id from `linden history`"
         case .io(let detail): detail
         }

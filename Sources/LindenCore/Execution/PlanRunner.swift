@@ -34,6 +34,9 @@ public enum UndoError: Error, Hashable, Sendable {
     case fileChanged
     case originalOccupied
     case originalFolderMissing
+    /// The original folder is now a link, or resolves somewhere other than
+    /// where the file came from, so moving back could send the file elsewhere.
+    case originalFolderMoved
     /// A short prefix matched more than one entry or run.
     case ambiguous
     case io(String)
@@ -97,6 +100,7 @@ public final class PlanRunner {
         guard let expected = step.sourceSnapshot else { throw .unverifiable }
         guard FileSnapshot.take(step.source) == expected, !FileReadiness.isBusy(step.source) else { throw .sourceChanged }
 
+        let originalFolder = Self.realPath(step.source.deletingLastPathComponent())
         let result: URL
         let kind: HistoryEntry.Kind
         var created: [URL] = []
@@ -125,7 +129,7 @@ public final class PlanRunner {
             id: UUID(), runID: runID, date: now(), ruleName: step.ruleName, kind: kind,
             originalPath: step.source.path, resultPath: result.path,
             snapshot: FileSnapshot.take(result) ?? expected,
-            createdFolders: created.map(\.path), status: .applied)
+            createdFolders: created.map(\.path), status: .applied, originalFolder: originalFolder)
         do {
             try history.record(entry)
         } catch {
@@ -240,9 +244,7 @@ public final class PlanRunner {
 
         var info = stat()
         guard lstat(original.path, &info) != 0 else { throw .originalOccupied }
-        var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: original.deletingLastPathComponent().path, isDirectory: &isDirectory),
-              isDirectory.boolValue else { throw .originalFolderMissing }
+        try checkOriginalFolder(original.deletingLastPathComponent(), recorded: entry.originalFolder)
 
         do throws(ExecutionFailureReason) {
             try Self.moveExclusive(from: result, to: original)
@@ -258,6 +260,28 @@ public final class PlanRunner {
         } catch {
             throw .io("file restored, but history could not be updated: \(error)")
         }
+    }
+
+    /// The folder a file goes back to must still be the folder it came from:
+    /// a real folder, not a link, that resolves to the path recorded when the
+    /// change was made (older entries have none). Otherwise a folder swapped
+    /// for a link since could send the file anywhere.
+    private func checkOriginalFolder(_ folder: URL, recorded: String?) throws(UndoError) {
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDirectory),
+              isDirectory.boolValue else { throw .originalFolderMissing }
+        var info = stat()
+        guard lstat(folder.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else { throw .originalFolderMoved }
+        if let recorded, Self.realPath(folder) != recorded { throw .originalFolderMoved }
+    }
+
+    /// The path with every link resolved, or nil if it doesn't exist.
+    /// Unlike `resolvingSymlinksInPath`, this keeps `/private`, so it matches
+    /// what the kernel sees.
+    static func realPath(_ url: URL) -> String? {
+        guard let resolved = realpath(url.path, nil) else { return nil }
+        defer { free(resolved) }
+        return String(cString: resolved)
     }
 
     /// Reverses one entry referenced by its full id or a short unique prefix.
