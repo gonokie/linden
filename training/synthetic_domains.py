@@ -15,6 +15,7 @@ from dataclasses import dataclass
 DOCUMENT_KINDS: tuple[str, ...] = (
     "CV or resume",
     "cover letter",
+    "job posting or description",
     "invoice or receipt",
     "payslip",
     "bank statement",
