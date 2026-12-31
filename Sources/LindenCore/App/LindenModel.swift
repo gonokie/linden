@@ -244,6 +244,25 @@ public final class LindenModel {
         return nil
     }
 
+    /// Undoes every change of a run that's still in place. Nil if the run is
+    /// already being undone, or if history couldn't be read (see `lastError`).
+    public func undoRun(_ runID: UUID) async -> RunUndoReport? {
+        let ids = Set(activity.filter { $0.runID == runID && $0.status == .applied }.map(\.id))
+        guard inProgress.isDisjoint(with: ids) else { return nil }
+        inProgress.formUnion(ids)
+        defer { inProgress.subtract(ids) }
+        let result: Result<RunUndoReport, UndoError> = await service.perform { runner in
+            Result { () throws(UndoError) in try runner.undoRun(runID.uuidString) }
+        }
+        refreshActivity()
+        switch result {
+        case .success(let report): return report
+        case .failure(let error):
+            lastError = "Couldn't undo the run: \(error.explanation)."
+            return nil
+        }
+    }
+
     public func refreshActivity() {
         do {
             activity = try history.entries(limit: 500)
