@@ -196,7 +196,7 @@ struct AutomationServiceTests {
         service.start()
         defer { service.stop() }
 
-        try await Task.sleep(for: .milliseconds(500))   // let FSEvents attach
+        try #require(service.watcherStarts == 1)   // waits until the stream is running
         try fixture.write("dropped.pdf", "hello")
 
         let moved = fixture.root.appendingPathComponent("Docs")
@@ -289,7 +289,7 @@ struct AutomationServiceTests {
         service.setFolders([WatchedFolder(url: fixture.root, rules: fixture.rules, isEnabled: true)])
         service.start()
         defer { service.stop() }
-        try await Task.sleep(for: .milliseconds(500))   // let FSEvents attach
+        try #require(service.watcherStarts == 1)   // waits until the stream is running
 
         try fixture.write("note.txt", "no rule matches this")   // schedules a check…
         try await Task.sleep(for: .milliseconds(250))
