@@ -55,7 +55,18 @@ struct FolderDetailView: View {
                     Text("Rules")
                     Text("The first matching rule wins").foregroundStyle(.secondary)
                     Spacer()
-                    Button("Add Rule…") { editing = RuleDraft() }
+                    Menu("Add Rule…") {
+                        Button("New Rule…") { editing = RuleDraft() }
+                        Divider()
+                        Section("Start from") {
+                            ForEach(RulePreset.allCases) { preset in
+                                Button("\(preset.title)…") { editing = preset.draft }
+                            }
+                        }
+                    } primaryAction: {
+                        editing = RuleDraft()
+                    }
+                    .fixedSize()
                 }
             }
 
@@ -101,7 +112,7 @@ struct FolderDetailView: View {
             }
         }
         .sheet(item: $editing) { draft in
-            RuleEditorView(draft: draft,
+            RuleEditorView(draft: draft, model: model, folderID: folder.id,
                            onSave: { rule in
                                model.saveRule(rule, in: folder.id)
                                editing = nil
