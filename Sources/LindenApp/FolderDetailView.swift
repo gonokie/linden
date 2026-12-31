@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Linden contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import AppKit
 import LindenCore
 import QuickLook
 import SwiftUI
@@ -16,6 +17,7 @@ struct FolderDetailView: View {
     @State private var running = false
     @State private var lastRun: RunReport?
     @State private var quickLook: URL?
+    @State private var deleting: Rule?
 
     var body: some View {
         Form {
@@ -23,8 +25,19 @@ struct FolderDetailView: View {
 
             Section {
                 LabeledContent("Folder") {
-                    Text((folder.url.path as NSString).abbreviatingWithTildeInPath)
-                        .textSelection(.enabled)
+                    HStack {
+                        Text((folder.url.path as NSString).abbreviatingWithTildeInPath)
+                            .textSelection(.enabled)
+                            .truncationMode(.middle)
+                            .lineLimit(1)
+                        Button("Reveal in Finder", systemImage: "folder") {
+                            guard let found = model.locate(folder.url) else { return }
+                            NSWorkspace.shared.activateFileViewerSelecting([found])
+                        }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .help("Show this folder in Finder")
+                    }
                 }
                 Toggle("Organize files automatically",
                        isOn: Binding(get: { folder.isEnabled }, set: { model.setEnabled($0, for: folder.id) }))
@@ -42,7 +55,7 @@ struct FolderDetailView: View {
                             onEdit: { editing = RuleDraft(rule) },
                             onMoveUp: { model.moveRule(in: folder.id, from: index, to: index - 1) },
                             onMoveDown: { model.moveRule(in: folder.id, from: index, to: index + 1) },
-                            onDelete: { model.deleteRule(rule.id, in: folder.id) })
+                            onDelete: { deleting = rule })
                         .draggable(rule.id.uuidString)
                         .dropDestination(for: String.self) { dropped, _ in
                             guard let id = dropped.first.flatMap(UUID.init(uuidString:)), id != rule.id else { return false }
@@ -98,6 +111,7 @@ struct FolderDetailView: View {
         .toolbar {
             ToolbarItemGroup {
                 Button("Preview", systemImage: "eye") { preview = plan() }
+                    .labelStyle(.titleAndIcon)
                     .help("Show what the rules would do, without changing anything")
                 Button("Run Now", systemImage: "play.fill") {
                     guard let planned = plan() else { return }
@@ -107,6 +121,7 @@ struct FolderDetailView: View {
                         pendingRun = planned
                     }
                 }
+                    .labelStyle(.titleAndIcon)
                     .disabled(running || folder.rules.isEmpty)
                     .help("Apply the rules to the files here now")
             }
@@ -118,6 +133,16 @@ struct FolderDetailView: View {
                                editing = nil
                            },
                            onCancel: { editing = nil })
+        }
+        .confirmationDialog("Delete “\(deleting?.name ?? "")”?",
+                            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
+            Button("Delete Rule", role: .destructive) {
+                if let rule = deleting { model.deleteRule(rule.id, in: folder.id) }
+                deleting = nil
+            }
+            Button("Cancel", role: .cancel) { deleting = nil }
+        } message: {
+            Text("Files it already moved stay where they are, and those changes can still be undone in Activity.")
         }
         .confirmationDialog(runQuestion, isPresented: Binding(get: { pendingRun != nil }, set: { if !$0 { pendingRun = nil } })) {
             Button("Run Now") { runNow() }
@@ -179,15 +204,25 @@ struct RuleRow: View {
                 .controlSize(.mini)
                 .labelsHidden()
                 .help(rule.isEnabled ? "Turn this rule off" : "Turn this rule on")
-            Button("Move Up", systemImage: "chevron.up", action: onMoveUp).disabled(!canMoveUp)
-            Button("Move Down", systemImage: "chevron.down", action: onMoveDown).disabled(!canMoveDown)
             Button("Edit…", action: onEdit)
-            Button("Delete", systemImage: "trash", role: .destructive, action: onDelete)
+                .buttonStyle(.borderless)
         }
-        .labelStyle(.iconOnly)
-        .buttonStyle(.borderless)
         .contentShape(Rectangle())
         .onTapGesture(count: 2, perform: onEdit)
+        .contextMenu {
+            Button("Edit…", action: onEdit)
+            Button(rule.isEnabled ? "Turn Off" : "Turn On") { onToggle(!rule.isEnabled) }
+            Divider()
+            Button("Move Up", action: onMoveUp).disabled(!canMoveUp)
+            Button("Move Down", action: onMoveDown).disabled(!canMoveDown)
+            Divider()
+            Button("Delete…", role: .destructive, action: onDelete)
+        }
+        .accessibilityActions {
+            if canMoveUp { Button("Move Up", action: onMoveUp) }
+            if canMoveDown { Button("Move Down", action: onMoveDown) }
+            Button("Delete…", action: onDelete)
+        }
     }
 
     private var summary: String {
