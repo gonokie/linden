@@ -8,6 +8,7 @@
 public enum DocumentKind: String, CaseIterable, Sendable {
     case resume = "CV or resume"
     case coverLetter = "cover letter"
+    case jobDescription = "job posting or description"
     case invoice = "invoice or receipt"
     case payslip = "payslip"
     case bankStatement = "bank statement"
@@ -52,6 +53,7 @@ public enum DocumentKind: String, CaseIterable, Sendable {
         switch self {
         case .resume: "CVs"
         case .coverLetter: "Cover Letters"
+        case .jobDescription: "Job Descriptions"
         case .invoice: "Invoices"
         case .payslip: "Payslips"
         case .bankStatement: "Bank Statements"
