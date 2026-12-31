@@ -25,6 +25,43 @@ struct SettingsView: View {
     }
 
     var body: some View {
+        TabView {
+            Tab("General", systemImage: "gearshape") { generalTab }
+            Tab("AI Model", systemImage: "sparkles") { modelTab }
+            Tab("Advanced", systemImage: "slider.horizontal.3") { advancedTab }
+        }
+        .frame(width: 560)
+        .onAppear {
+            syncFromModel()
+            downloadManager.refreshInstalledStates(profileIDs: HardwareModelSelector.catalog.map(\.id))
+        }
+    }
+
+    private var generalTab: some View {
+        Form {
+            Section("Watching") {
+                Toggle("Watch folders and organize new files", isOn: Binding(
+                    get: { model.isWatching },
+                    set: { $0 ? model.startWatching() : model.stopWatching() }))
+                Text("Only folders with \"Organize files automatically\" turned on are organized.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            HistorySettingsSection(model: model)
+        }
+        .formStyle(.grouped)
+        .frame(height: 300)
+    }
+
+    private var advancedTab: some View {
+        Form {
+            capabilitySection
+            hardwareProfilesSection
+        }
+        .formStyle(.grouped)
+        .frame(height: 560)
+    }
+
+    private var modelTab: some View {
         Form {
             Section("AI Model for Suggestions") {
                 Picker("Backend", selection: $selection) {
@@ -51,19 +88,9 @@ struct SettingsView: View {
             } else {
                 LindenModelSection(model: model, downloadManager: downloadManager)
             }
-
-            capabilitySection
-
-            hardwareProfilesSection
-
-            HistorySettingsSection(model: model)
         }
         .formStyle(.grouped)
-        .frame(width: 540, height: 600)
-        .onAppear {
-            syncFromModel()
-            downloadManager.refreshInstalledStates(profileIDs: HardwareModelSelector.catalog.map(\.id))
-        }
+        .frame(height: 460)
     }
 
     private var appleIntelligenceSection: some View {
