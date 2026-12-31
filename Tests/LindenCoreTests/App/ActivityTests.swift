@@ -117,3 +117,64 @@ struct ActivityTests {
         #expect(ActivityFilter(status: .all).emptyMessage == "No activity yet.")
     }
 }
+
+@Suite("Activity: changes grouped by run, with short destinations")
+struct ActivityGroupingTests {
+    func entry(_ name: String, rule: String = "PDFs", kind: HistoryEntry.Kind = .move, to folder: String = "/Users/me/Inbox/Docs/2026",
+               status: HistoryEntry.Status = .applied, run: UUID, minutes: Double = 0) -> HistoryEntry {
+        HistoryEntry(id: UUID(), runID: run, date: Date(timeIntervalSinceReferenceDate: 800_000_000 + minutes * 60),
+                     ruleName: rule, kind: kind, originalPath: "/Users/me/Inbox/\(name)", resultPath: "\(folder)/\(name)",
+                     snapshot: FileSnapshot(device: 1, inode: 1, size: 1, modifiedNanoseconds: 0),
+                     createdFolders: [], status: status)
+    }
+
+    @Test("Entries are grouped by run, newest run first, keeping their order inside a run")
+    func grouping() {
+        let first = UUID(), second = UUID()
+        let entries = [entry("c.pdf", run: second, minutes: 5), entry("a.pdf", run: first, minutes: 1),
+                       entry("d.pdf", run: second, minutes: 4), entry("b.pdf", run: first)]
+        let runs = entries.groupedByRun()
+        #expect(runs.map(\.id) == [second, first])
+        #expect(runs[0].entries.map(\.originalPath.lastPathComponentForTesting) == ["c.pdf", "d.pdf"])
+        #expect(runs[0].date == entries[0].date)
+    }
+
+    @Test("A run's title names its rule, the AI, or how many rules took part")
+    func titles() {
+        let run = UUID()
+        #expect([entry("a.pdf", run: run), entry("b.pdf", run: run)].groupedByRun()[0].title == "PDFs · 2 files")
+        #expect([entry("a.pdf", rule: "AI suggestion", run: run)].groupedByRun()[0].title == "AI suggestion · 1 file")
+        #expect([entry("a.pdf", run: run), entry("b.tmp", rule: "Junk", run: run)].groupedByRun()[0].title == "2 rules · 2 files")
+    }
+
+    @Test("Undo Run is offered only while more than one of the run's changes is still in place")
+    func undoable() {
+        let run = UUID()
+        let group = [entry("a.pdf", run: run), entry("b.pdf", status: .undone, run: run)].groupedByRun()[0]
+        #expect(group.appliedCount == 1)
+        #expect(!group.canUndoAsRun)
+        #expect([entry("a.pdf", run: run), entry("b.pdf", run: run)].groupedByRun()[0].canUndoAsRun)
+    }
+
+    @Test("The destination reads as a short path inside the watched folder, the Trash, or a full path elsewhere")
+    func destinations() {
+        let run = UUID()
+        #expect(entry("a.pdf", run: run).destination == "Docs/2026")
+        #expect(entry("a.pdf", kind: .trash, to: "/Users/me/.Trash", run: run).destination == "Trash")
+        #expect(entry("a.pdf", to: "/Volumes/Archive/Old", run: run).destination == "/Volumes/Archive/Old")
+        #expect(entry("a.pdf", to: "/Users/me/Inbox", run: run).destination == "Inbox")
+        #expect(entry("a.pdf", to: "/Users/me/Inbox-old", run: run).destination == "/Users/me/Inbox-old",
+                "a sibling with the same start isn't inside")
+
+        // History can record one side through /private and the other not.
+        let mixed = HistoryEntry(id: UUID(), runID: run, date: Date(), ruleName: "PDFs", kind: .move,
+                                 originalPath: "/private/tmp/Inbox/a.pdf", resultPath: "/tmp/Inbox/Docs/a.pdf",
+                                 snapshot: FileSnapshot(device: 1, inode: 1, size: 1, modifiedNanoseconds: 0),
+                                 createdFolders: [], status: .applied)
+        #expect(mixed.destination == "Docs")
+    }
+}
+
+private extension String {
+    var lastPathComponentForTesting: String { (self as NSString).lastPathComponent }
+}
