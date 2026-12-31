@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Linden contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import AppKit
 import LindenCore
 import QuickLook
 import SwiftUI
@@ -39,6 +40,11 @@ struct SuggestionsView: View {
         if folderID.map(ids.contains) != true { folderID = ids.first }
     }
 
+    private func reveal(_ url: URL) {
+        guard let found = model.locate(url) else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([found])
+    }
+
     private var content: some View {
         Form {
             Section {
@@ -46,12 +52,9 @@ struct SuggestionsView: View {
                     ForEach(model.folders) { Text($0.url.lastPathComponent).tag(Optional($0.id)) }
                 }
                 HStack {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("\(model.modelChoice.displayName) looks at files no rule matches and suggests where they belong. "
-                             + "It runs on this Mac, and nothing moves until you approve it.")
-                        Text("While Linden is watching, suggestions are prepared in the background as files arrive.")
-                    }
-                    .font(.caption).foregroundStyle(.secondary)
+                    Text("\(model.modelChoice.displayName) suggests homes for files no rule matches. Nothing moves until you approve.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .help("It runs on this Mac. While Linden is watching, suggestions are prepared in the background as files arrive.")
                     Spacer()
                     SettingsLink { Text("Model…") }
                     if let folderID, let status = model.suggestionStatus(for: folderID) {
@@ -77,18 +80,11 @@ struct SuggestionsView: View {
             if let folderID {
                 let suggestions = model.suggestions(for: folderID)
                 if !suggestions.isEmpty {
+                    let groups = suggestions.groupedByFolder()
                     Section {
-                        ForEach(suggestions) { suggestion in
-                            SuggestionRow(suggestion: suggestion, isBusy: model.isInProgress(suggestion.id),
-                                          onQuickLook: { quickLook = model.locate(suggestion.source) },
-                                          onMakeRule: { ruleDraft = model.ruleDraft(from: suggestion, alongside: suggestions) },
-                                          onApprove: { Task { await model.approve([suggestion.id], in: folderID) } },
-                                          onDismiss: { model.dismiss(suggestion.id, in: folderID) })
-                                .fileActions(for: suggestion.source, model: model, quickLook: $quickLook)
-                        }
-                    } header: {
                         HStack {
-                            Text("\(suggestions.count) suggestions")
+                            Text("\(suggestions.count) \(suggestions.count == 1 ? "suggestion" : "suggestions") "
+                                 + "for \(groups.count) \(groups.count == 1 ? "folder" : "folders")")
                             Spacer()
                             let confident = suggestions.filter { $0.confidence == .high && !model.isInProgress($0.id) }
                                 .map(\.id)
@@ -96,6 +92,26 @@ struct SuggestionsView: View {
                                 Task { await model.approve(confident, in: folderID) }
                             }
                             .disabled(confident.isEmpty)
+                        }
+                    }
+                    ForEach(groups) { group in
+                        Section {
+                            ForEach(group.suggestions) { suggestion in
+                                SuggestionRow(suggestion: suggestion, isBusy: model.isInProgress(suggestion.id),
+                                              onQuickLook: { quickLook = model.locate(suggestion.source) },
+                                              onReveal: { reveal(suggestion.source) },
+                                              onMakeRule: { ruleDraft = model.ruleDraft(from: suggestion, alongside: suggestions) },
+                                              onApprove: { Task { await model.approve([suggestion.id], in: folderID) } },
+                                              onDismiss: { model.dismiss(suggestion.id, in: folderID) })
+                            }
+                        } header: {
+                            SuggestionGroupHeader(group: group, isBusy: group.suggestions.contains { model.isInProgress($0.id) },
+                                                  onApproveAll: {
+                                                      Task { await model.approve(group.suggestions.map(\.id), in: folderID) }
+                                                  },
+                                                  onDismissAll: {
+                                                      group.suggestions.forEach { model.dismiss($0.id, in: folderID) }
+                                                  })
                         }
                     }
                 }
@@ -153,27 +169,55 @@ struct DismissedSection: View {
     }
 }
 
+/// One folder's suggestions: its name, whether it's new, how many files,
+/// and buttons to approve or dismiss them all.
+struct SuggestionGroupHeader: View {
+    let group: SuggestionGroup
+    let isBusy: Bool
+    let onApproveAll: () -> Void
+    let onDismissAll: () -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: group.isNewFolder ? "folder.badge.plus" : "folder")
+            Text(group.folderName).fontWeight(.semibold)
+            if group.isNewFolder { Badge(text: "New folder", color: .blue) }
+            Text("\(group.suggestions.count) \(group.suggestions.count == 1 ? "file" : "files")").foregroundStyle(.secondary)
+            Spacer()
+            if group.suggestions.count > 1 {
+                Button("Dismiss All", action: onDismissAll).disabled(isBusy)
+                Button("Approve All (\(group.suggestions.count))", action: onApproveAll).disabled(isBusy)
+            }
+        }
+        .buttonStyle(.borderless)
+    }
+}
+
 struct SuggestionRow: View {
     let suggestion: Suggestion
     /// Approving is under way: don't offer to approve or dismiss it again.
     let isBusy: Bool
     let onQuickLook: () -> Void
+    let onReveal: () -> Void
     let onMakeRule: () -> Void
     let onApprove: () -> Void
     let onDismiss: () -> Void
 
     var body: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 4) {
+        HStack(spacing: 10) {
+            Image(nsImage: NSWorkspace.shared.icon(forFile: suggestion.source.path))
+                .resizable()
+                .frame(width: 24, height: 24)
+            VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(suggestion.source.lastPathComponent).fontWeight(.medium)
-                    Image(systemName: "arrow.right").foregroundStyle(.secondary)
-                    Text(suggestion.folderName)
-                    if suggestion.isNewFolder { Badge(text: "New folder", color: .blue) }
-                    Badge(text: suggestion.confidence.rawValue.capitalized, color: color)
+                    Text(suggestion.source.lastPathComponent).lineLimit(1).truncationMode(.middle)
+                    // High is the usual case; only say so when it's less sure.
+                    if suggestion.confidence != .high {
+                        Badge(text: suggestion.confidence.rawValue.capitalized, color: color)
+                    }
                 }
                 if !suggestion.reason.isEmpty {
-                    Text(suggestion.reason).font(.caption).foregroundStyle(.secondary)
+                    Text(suggestion.reason).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 }
             }
             Spacer()
@@ -181,21 +225,23 @@ struct SuggestionRow: View {
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
                 .help("Look at this file before deciding")
-            Button("Turn into Rule…", systemImage: "wand.and.stars", action: onMakeRule)
-                .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
-                .help("Make a rule that always files files like this one here; you can review it first")
             Button("Dismiss", action: onDismiss).disabled(isBusy)
             Button("Approve", action: onApprove).buttonStyle(.borderedProminent).disabled(isBusy)
+        }
+        .contentShape(Rectangle())
+        .contextMenu {
+            Button("Quick Look", action: onQuickLook)
+            Button("Reveal in Finder", action: onReveal)
+            Divider()
+            Button("Turn into Rule…", action: onMakeRule)
+            Divider()
+            Button("Approve", action: onApprove).disabled(isBusy)
+            Button("Dismiss", action: onDismiss).disabled(isBusy)
         }
     }
 
     private var color: Color {
-        switch suggestion.confidence {
-        case .high: .green
-        case .medium: .orange
-        case .low: .secondary
-        }
+        suggestion.confidence == .medium ? .orange : .secondary
     }
 }
 
