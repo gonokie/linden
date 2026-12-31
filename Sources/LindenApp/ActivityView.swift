@@ -19,7 +19,11 @@ struct ActivityView: View {
                 ContentUnavailableView("No activity yet", systemImage: "clock.arrow.circlepath",
                                        description: Text("Every change Linden makes shows up here, and each one can be undone."))
             } else if filter.apply(to: model.activity).isEmpty {
-                ContentUnavailableView.search(text: filter.text)
+                if let message = filter.emptyMessage {
+                    ContentUnavailableView(message, systemImage: "line.3.horizontal.decrease.circle")
+                } else {
+                    ContentUnavailableView.search(text: filter.text)
+                }
             } else {
                 table
             }
