@@ -113,6 +113,7 @@ extension LindenModel {
     public func dismiss(_ suggestionID: Suggestion.ID, in folderID: WatchedFolder.ID) {
         guard let suggestion = suggestions(for: folderID).first(where: { $0.id == suggestionID }) else { return }
         try? suggestionIndex?.dismiss(suggestion.source, snapshot: suggestion.snapshot)
+        dismissalVersion += 1
         settle([suggestion], in: folderID)
     }
 

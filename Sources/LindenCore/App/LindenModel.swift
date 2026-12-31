@@ -48,6 +48,8 @@ public final class LindenModel {
     @ObservationIgnored var suggester: (any FolderSuggester)?
     @ObservationIgnored private let suggesterFactory: SuggesterFactory?
     @ObservationIgnored let suggestionIndex: SuggestionIndex?
+    /// Bumped when dismissals change, so views listing them refresh.
+    var dismissalVersion = 0
     @ObservationIgnored let preparationDelay: Duration
     @ObservationIgnored var preparation: [WatchedFolder.ID: Task<Void, Never>] = [:]
     /// Each folder's latest suggestion run; a new one waits for it or replaces it.
