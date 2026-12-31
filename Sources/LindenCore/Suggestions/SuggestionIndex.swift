@@ -213,6 +213,36 @@ public final class SuggestionIndex: @unchecked Sendable {
         }
     }
 
+    /// Files directly in `folder` the user dismissed, with each file as it
+    /// was then; it stays hidden only while it's unchanged.
+    public func dismissed(in folder: URL) throws -> [(path: String, snapshot: FileSnapshot)] {
+        let rows = try lock.withLock {
+            try database.query("""
+                SELECT path, device, inode, size, modified_ns FROM answers
+                WHERE parent = ? AND dismissed = 1 ORDER BY path
+                """, [.text(Self.folderKey(folder))])
+        }
+        return rows.compactMap { row in
+            guard case .text(let path) = row[0], case .integer(let device) = row[1], case .integer(let inode) = row[2],
+                  case .integer(let size) = row[3], case .integer(let modified) = row[4] else { return nil }
+            return (path, FileSnapshot(device: UInt64(bitPattern: device), inode: UInt64(bitPattern: inode),
+                                       size: size, modifiedNanoseconds: modified))
+        }
+    }
+
+    /// Un-dismisses the file, so it's suggested again.
+    public func restore(_ url: URL) throws {
+        try lock.withLock { try database.execute("DELETE FROM answers WHERE path = ? AND dismissed = 1", [.text(url.path)]) }
+    }
+
+    /// Forgets every remembered answer for files directly in `folder`, so the
+    /// model is asked again; dismissals are kept.
+    public func forgetAnswers(in folder: URL) throws {
+        try lock.withLock {
+            try database.execute("DELETE FROM answers WHERE parent = ? AND dismissed = 0", [.text(Self.folderKey(folder))])
+        }
+    }
+
     /// New folders already suggested for files directly in `folder`, with
     /// those files' names, so later files can be offered the same folder.
     public func newFolders(in folder: URL,

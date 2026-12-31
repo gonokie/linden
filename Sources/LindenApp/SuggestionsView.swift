@@ -63,6 +63,14 @@ struct SuggestionsView: View {
                         Task { await model.findSuggestions(in: folderID) }
                     }
                     .disabled(folderID.map(model.isFinding) ?? true)
+                    Button("Refresh", systemImage: "arrow.clockwise") {
+                        guard let folderID else { return }
+                        Task { await model.refreshSuggestions(in: folderID) }
+                    }
+                    .labelStyle(.iconOnly)
+                    .help("Forget remembered suggestions and ask again about every file, "
+                          + "for example after adding or reorganizing folders")
+                    .disabled(folderID.map(model.isFinding) ?? true)
                 }
             }
 
@@ -91,6 +99,7 @@ struct SuggestionsView: View {
                         }
                     }
                 }
+                DismissedSection(model: model, folderID: folderID)
                 let problems = model.suggestionProblems(for: folderID)
                 if !problems.isEmpty {
                     Section("Skipped") {
@@ -111,6 +120,33 @@ struct SuggestionsView: View {
                                ruleDraft = nil
                            },
                            onCancel: { ruleDraft = nil })
+        }
+    }
+}
+
+/// Files the user dismissed, which stay hidden until they change, with a
+/// way to bring each one back.
+struct DismissedSection: View {
+    let model: LindenModel
+    let folderID: WatchedFolder.ID
+
+    var body: some View {
+        let dismissed = model.dismissedFiles(in: folderID)
+        if !dismissed.isEmpty {
+            Section {
+                DisclosureGroup("Dismissed (\(dismissed.count))") {
+                    ForEach(dismissed, id: \.self) { url in
+                        HStack {
+                            Text(url.lastPathComponent)
+                            Spacer()
+                            Button("Restore") { Task { await model.restoreDismissed(url, in: folderID) } }
+                                .help("Suggest a folder for this file again")
+                        }
+                    }
+                }
+            } footer: {
+                Text("Dismissed files stay hidden until they change.").font(.caption).foregroundStyle(.secondary)
+            }
         }
     }
 }
