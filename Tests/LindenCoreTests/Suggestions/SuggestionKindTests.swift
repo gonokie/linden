@@ -6,10 +6,11 @@ import Foundation
 import Testing
 @testable import LindenCore
 
-/// A lease and an NDA are both contracts, but about different matters: they
-/// must not end up in a new folder named after whichever came first (#53).
-@Suite("SuggestionEngine: contracts")
-struct SuggestionContractTests {
+/// Kinds of document that belong together whatever their topic: a lease and
+/// an NDA (#53), or two job descriptions (#137), must not end up in new
+/// folders named after each one's topic.
+@Suite("SuggestionEngine: contracts and job descriptions")
+struct SuggestionKindTests {
     let fixture: ExecutionFixture
     init() throws { fixture = try ExecutionFixture() }
 
@@ -55,6 +56,21 @@ struct SuggestionContractTests {
         let byName = try await suggest(suggester)
         #expect(byName["lease.txt"]?.folderName == "Housing")
         #expect(byName["nda.txt"]?.folderName == "Contracts")
+    }
+
+    @Test("Job descriptions for different roles share a Job Descriptions folder")
+    func jobDescriptionsTogether() async throws {
+        try FileManager.default.createDirectory(at: fixture.root.appendingPathComponent("sql"), withIntermediateDirectories: false)
+        try write("Senior Data Analyst - Job Description.txt", secondsAgo: 10)
+        try write("0000314873.txt", secondsAgo: 20)
+        let suggester = ScriptedSuggester({ file, _ in
+            FolderProposal(folder: file.name.hasPrefix("Senior") ? "Data Roles" : "Job Roles", confidence: .medium, reason: "")
+        }, confirm: { _, _ in false }, kind: { _ in .jobDescription })
+
+        let byName = try await suggest(suggester)
+        #expect(byName.count == 2)
+        #expect(byName.values.allSatisfy { $0.folderName == "Job Descriptions" && $0.isNewFolder })
+        #expect(DocumentKind.jobDescription.rawValue == "job posting or description")
     }
 
     @Test("Only contracts are limited to their own folder; other kinds follow wherever the first went")
