@@ -11,7 +11,6 @@ struct ActivityView: View {
     @State private var undoProblem: String?
     @State private var confirmingClear = false
     @State private var filter = ActivityFilter()
-    @State private var selection: Set<HistoryEntry.ID> = []
 
     var body: some View {
         Group {
@@ -54,52 +53,39 @@ struct ActivityView: View {
     }
 
     private var table: some View {
-        Table(filter.apply(to: model.activity), selection: $selection) {
-            TableColumn("When") { entry in
-                Text(entry.date, format: .dateTime.month(.abbreviated).day().hour().minute())
-            }
-            .width(min: 110, ideal: 130)
-            TableColumn("File") { entry in
-                Text((entry.originalPath as NSString).lastPathComponent)
-                    .help(entry.originalPath)
-            }
-            TableColumn("What happened") { entry in
-                Text(entry.kind == .trash ? "Moved to the Trash" : "Moved to \(folderName(entry.resultPath))")
-                    .help(entry.resultPath)
-            }
-            TableColumn("Rule") { entry in
-                Text(entry.ruleName).foregroundStyle(.secondary)
-            }
-            TableColumn("") { entry in actions(for: entry) }
-                .width(min: 150, ideal: 190)
-        }
-        .contextMenu(forSelectionType: HistoryEntry.ID.self) { ids in
-            if let id = ids.first, let entry = model.activity.first(where: { $0.id == id }) {
-                menu(for: entry)
+        List {
+            ForEach(filter.apply(to: model.activity).groupedByRun()) { run in
+                Section {
+                    ForEach(run.entries) { entry in
+                        ActivityRow(entry: entry, isBusy: model.isInProgress(entry.id),
+                                    onUndo: { undo(entry) }, onReveal: { reveal(entry) })
+                            .contextMenu { menu(for: entry) }
+                    }
+                } header: {
+                    runHeader(run)
+                }
             }
         }
+        .listStyle(.inset)
     }
 
-    @ViewBuilder
-    private func actions(for entry: HistoryEntry) -> some View {
-        if entry.status == .applied {
-            HStack {
-                Button("Undo") { undo(entry) }
-                    .disabled(model.isInProgress(entry.id))
-                let inRun = model.activity.appliedCount(inRun: entry.runID)
-                if inRun > 1 {
-                    Button("Undo Run (\(inRun))") { undoRun(entry.runID) }
-                        .disabled(model.isInProgress(entry.id))
-                        .help("Undo all \(inRun) changes Linden made at the same time as this one")
-                }
-                Button("Reveal", systemImage: "magnifyingglass") { reveal(entry) }
-                    .labelStyle(.iconOnly)
-                    .help("Show this file in Finder")
+    private func runHeader(_ run: ActivityRun) -> some View {
+        HStack {
+            Text(run.date, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute())
+                .fontWeight(.semibold)
+            Text(run.title).foregroundStyle(.secondary)
+            Spacer()
+            // Counted over all activity, not just what the search shows, so
+            // the number matches what Undo Run will do.
+            let inRun = model.activity.appliedCount(inRun: run.id)
+            if inRun > 1 {
+                Button("Undo Run (\(inRun))") { undoRun(run.id) }
+                    .buttonStyle(.borderless)
+                    .disabled(run.entries.contains { model.isInProgress($0.id) })
+                    .help("Undo all \(inRun) changes still in place from this run")
             }
-            .buttonStyle(.borderless)
-        } else {
-            Text("Undone").foregroundStyle(.secondary)
         }
+        .font(.callout)
     }
 
     @ViewBuilder
@@ -111,10 +97,6 @@ struct ActivityView: View {
                 Button("Undo Run") { undoRun(entry.runID) }
             }
         }
-    }
-
-    private func folderName(_ path: String) -> String {
-        (URL(fileURLWithPath: path).deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath
     }
 
     private func reveal(_ entry: HistoryEntry) {
@@ -136,5 +118,42 @@ struct ActivityView: View {
                 undoProblem = problem
             }
         }
+    }
+}
+
+/// One change: the file, where it went, and Undo / Reveal while it's in place.
+struct ActivityRow: View {
+    let entry: HistoryEntry
+    let isBusy: Bool
+    let onUndo: () -> Void
+    let onReveal: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: entry.kind == .trash ? "trash" : "arrow.forward.circle")
+                .foregroundStyle(.secondary)
+                .frame(width: 18)
+            VStack(alignment: .leading, spacing: 2) {
+                Text((entry.originalPath as NSString).lastPathComponent)
+                    .lineLimit(1).truncationMode(.middle)
+                    .help(entry.originalPath)
+                Text(entry.kind == .trash ? "Moved to the Trash" : "Moved to \(entry.destination)")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(1).truncationMode(.middle)
+                    .help(entry.resultPath)
+            }
+            Spacer()
+            if entry.status == .applied {
+                Button("Reveal in Finder", systemImage: "magnifyingglass", action: onReveal)
+                    .labelStyle(.iconOnly)
+                    .help("Show this file in Finder")
+                Button("Undo", action: onUndo).disabled(isBusy)
+            } else {
+                Text("Undone").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .buttonStyle(.borderless)
+        .opacity(entry.status == .applied ? 1 : 0.55)
+        .padding(.vertical, 2)
     }
 }
