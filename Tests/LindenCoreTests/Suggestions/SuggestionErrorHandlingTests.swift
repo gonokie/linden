@@ -60,6 +60,8 @@ struct SuggestionErrorHandlingTests {
         #expect(result.problems.isEmpty)
         #expect(result.filesWaiting == 2)
         #expect(throttled.asked.map(\.name) == ["first.txt", "second.txt"])
+        #expect(result.stopNote == "Stopped early: the model is limiting requests, so 2 files weren't "
+                + "looked at. Try again in a few minutes.")
 
         // Neither throttled file was parked; the next run asks for them straight away.
         let dir = try #require(result.suggestions.first?.source.deletingLastPathComponent())
@@ -68,6 +70,7 @@ struct SuggestionErrorHandlingTests {
         #expect(try !index.failedRecently(secondURL, snapshot: secondSnap))
         let retried = try await engine(housing).suggest(root: fixture.root, rules: [])
         #expect(!retried.wasRateLimited)
+        #expect(retried.stopNote == nil)
         #expect(retried.suggestions.count == 3)
         #expect(housing.asked.map(\.name) == ["second.txt", "third.txt"])
     }

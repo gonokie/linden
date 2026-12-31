@@ -56,15 +56,13 @@ public struct ConfigStore: Sendable {
     /// Writes atomically (a crash leaves the old file intact), readable and
     /// writable by the owner only.
     func save(_ config: AppConfig) throws {
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
-                                                attributes: [.posixPermissions: 0o700])
+        try PrivateFiles.prepareFolder(url.deletingLastPathComponent())
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         let file = File(version: Self.currentVersion, folders: config.folders,
                         modelChoice: config.modelChoice == .appleIntelligence ? nil : config.modelChoice,
                         historyRetention: config.historyRetention == .standard ? nil : config.historyRetention)
         let data = try encoder.encode(file)
-        try data.write(to: url, options: [.atomic])
-        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        try PrivateFiles.write(data, to: url)
     }
 }

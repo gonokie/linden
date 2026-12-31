@@ -142,15 +142,20 @@ case ("watch", 3), ("watch", 4):
     service.setFolders([WatchedFolder(url: root, rules: rules)])
     service.start()
     print("Watching \(root.path). Press Ctrl-C to stop.")
-    signal(SIGINT, SIG_IGN)
-    let interrupt = DispatchSource.makeSignalSource(signal: SIGINT, queue: .main)
-    interrupt.setEventHandler {
-        service.stop()
-        print("\nStopped.")
-        exit(0)
+    // Ctrl-C, and `kill` or launchd (SIGTERM): finish the move or history
+    // write in progress, then exit.
+    let stopSignals = [SIGINT, SIGTERM].map { number in
+        signal(number, SIG_IGN)
+        let source = DispatchSource.makeSignalSource(signal: number, queue: .main)
+        source.setEventHandler {
+            service.stop()
+            print("\nStopped.")
+            exit(0)
+        }
+        source.resume()
+        return source
     }
-    interrupt.resume()
-    dispatchMain()
+    withExtendedLifetime(stopSignals) { dispatchMain() }
 
 case ("suggest", 3):
     let savedChoice = (try? ConfigStore(url: LindenModel.dataDirectory().appendingPathComponent("config.json")).loadConfig().modelChoice)
@@ -185,7 +190,7 @@ case ("suggest", 3):
                     reasons[problem.url] = reasons[problem.url] ?? problem.message
                 }
                 FileHandle.standardError.write(Data("asked about \(asked) groups so far, \(result.filesWaiting) files left…\n".utf8))
-            } while result.hasMore
+            } while result.hasMore && !result.wasRateLimited
             print("Suggestions for files no rule matches (nothing was changed), "
                   + "\(Int(Date().timeIntervalSince(start)))s for \(asked) model questions\n")
             for suggestion in result.suggestions {
@@ -197,6 +202,7 @@ case ("suggest", 3):
                 print("  skip   \(problem.url.lastPathComponent)  (\(reasons[problem.url] ?? problem.message))")
             }
             print("\n\(result.suggestions.count) suggestions, \(result.problems.count) skipped")
+            if let note = result.stopNote { print(note) }
         } catch {
             FileHandle.standardError.write(Data("error: \(error)\n".utf8))
             exit(1)

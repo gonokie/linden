@@ -14,6 +14,8 @@ final class FSEventsWatcher: @unchecked Sendable {   // confined to `queue`
     /// FSEvents reports real paths (/private/var/…), so each root is matched
     /// by its real path and reported by the URL it was configured with.
     private var roots: [(realPath: String, url: URL)] = []
+    /// How many streams were started; each restart can miss events.
+    private(set) var starts = 0
 
     init(queue: DispatchQueue, onChange: @escaping (URL) -> Void) {
         self.queue = queue
@@ -22,13 +24,20 @@ final class FSEventsWatcher: @unchecked Sendable {   // confined to `queue`
 
     deinit { stop() }
 
+    /// Watches exactly `urls` (those that exist). A stream already watching
+    /// the same folders is kept: restarting it would miss events in between.
     func watch(_ urls: [URL]) {
-        stop()
-        roots = urls.compactMap { url in
+        let next: [(realPath: String, url: URL)] = urls.compactMap { url in
             guard let real = realpath(url.path, nil) else { return nil }
             defer { free(real) }
             return (String(cString: real), url)
         }
+        if stream != nil, next.map(\.realPath) == roots.map(\.realPath) {
+            roots = next
+            return
+        }
+        stop()
+        roots = next
         guard !roots.isEmpty else { return }
 
         var context = FSEventStreamContext(version: 0, info: Unmanaged.passUnretained(self).toOpaque(),
@@ -44,6 +53,7 @@ final class FSEventsWatcher: @unchecked Sendable {   // confined to `queue`
         guard let created = FSEventStreamCreate(nil, callback, &context, roots.map(\.realPath) as CFArray,
                                                 FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 0.2, flags) else { return }
         stream = created
+        starts += 1
         FSEventStreamSetDispatchQueue(created, queue)
         FSEventStreamStart(created)
     }
@@ -124,6 +134,9 @@ public final class AutomationService: @unchecked Sendable {
             catchUp(folders.filter(\.isEnabled))
         }
     }
+
+    /// How many times an FSEvents stream was started, for tests.
+    var watcherStarts: Int { queue.sync { watcher?.starts ?? 0 } }
 
     /// Stops watching and waits for any run in progress to finish.
     public func stop() {

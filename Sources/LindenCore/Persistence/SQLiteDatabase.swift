@@ -31,6 +31,9 @@ final class SQLiteDatabase {
     /// writable by their owner only, since history holds file paths.
     init(path: String) throws {
         let flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX
+        // SQLite gives the WAL and shared-memory files the database's mode,
+        // so a database that starts owner-only keeps them owner-only too.
+        if path != ":memory:" { PrivateFiles.createFile(at: path) }
         let status = sqlite3_open_v2(path, &handle, flags, nil)
         guard status == SQLITE_OK else {
             let error = SQLiteError(code: status, message: handle.map { String(cString: sqlite3_errmsg($0)) } ?? "cannot open")
@@ -41,8 +44,8 @@ final class SQLiteDatabase {
         // writer rather than failing (a failed history write reverts a move).
         sqlite3_busy_timeout(handle, Self.busyTimeoutMilliseconds)
         if path != ":memory:" {
-            chmod(path, 0o600)
             try execute("PRAGMA journal_mode = WAL")
+            PrivateFiles.restrictDatabase(at: path)
         }
         try execute("PRAGMA foreign_keys = ON")
     }

@@ -244,6 +244,44 @@ struct AutomationServiceTests {
         #expect(!fixture.exists(fixture.root.appendingPathComponent("waiting.pdf")))
     }
 
+    @Test("Editing rules doesn't restart FSEvents; changing which folders are watched does")
+    func restartsOnlyWhenFoldersChange() throws {
+        let fixture = try ExecutionFixture()
+        let service = AutomationService(runner: fixture.runner, settleDelay: 0.3)
+        let folder = WatchedFolder(url: fixture.root, rules: fixture.rules, isEnabled: true)
+        service.setFolders([folder])
+        service.start()
+        defer { service.stop() }
+        #expect(service.watcherStarts == 1)
+
+        var edited = folder
+        edited.rules.removeLast()
+        service.setFolders([edited])
+        #expect(service.watcherStarts == 1)
+
+        service.setFolders([edited, WatchedFolder(url: fixture.outside, rules: [], isEnabled: true)])
+        #expect(service.watcherStarts == 2)
+        service.setFolders([edited])
+        #expect(service.watcherStarts == 3)
+    }
+
+    @Test("A folder that was missing is watched once it's back, even though the list didn't change")
+    func rewatchesFolderThatCameBack() throws {
+        let fixture = try ExecutionFixture()
+        let service = AutomationService(runner: fixture.runner, settleDelay: 0.3)
+        let folders = [WatchedFolder(url: fixture.root, rules: fixture.rules, isEnabled: true),
+                       WatchedFolder(url: fixture.outside, rules: [], isEnabled: true)]
+        try FileManager.default.removeItem(at: fixture.root)
+        service.setFolders(folders)
+        service.start()
+        defer { service.stop() }
+        #expect(service.watcherStarts == 1)
+
+        try FileManager.default.createDirectory(at: fixture.root, withIntermediateDirectories: false)
+        service.setFolders(folders)
+        #expect(service.watcherStarts == 2)
+    }
+
     @Test("Stopping while a check is pending doesn't stop later automatic runs", .timeLimit(.minutes(1)))
     func restartWhilePending() async throws {
         let fixture = try ExecutionFixture()
