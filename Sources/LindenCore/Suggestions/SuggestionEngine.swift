@@ -337,7 +337,9 @@ public struct SuggestionEngine: Sendable {
         let shortlist = FolderShortlist.rank(sample, among: folders.profiles, limit: Self.shortlistSize)
         let choice = shortlist.isEmpty ? nil : try await asking { try await suggester.chooseExisting(for: sample, among: shortlist) }
         let kind = choice?.kind
-        if let decision = folders.sameKind(as: kind) { return decision }
+        // A contract checks the model's pick first; it only follows the
+        // others to the kind's folder (below) when that pick doesn't fit.
+        if kind?.topicMatters != true, let decision = folders.sameKind(as: kind) { return decision }
         // A university named on a CV says less than the file being a CV.
         if let mention, !mention.inName, kind?.keepsTogether != true {
             return try await textMentionDecision(sample, folder: mention.folder, kind: kind)

@@ -35,13 +35,17 @@ public enum DocumentKind: String, CaseIterable, Sendable {
     /// security). For course material or articles the topic decides instead.
     public var keepsTogether: Bool { folderName != nil }
 
+    /// Contracts are about different matters (a lease, an NDA, an
+    /// electrician's estimate): one that fits an existing folder for its
+    /// topic goes there, and only the rest share the kind's own folder.
+    public var topicMatters: Bool { self == .contract }
+
     /// Whether later files of this kind follow an earlier one into `folder`.
-    /// A CV goes wherever the first CV went. Contracts are about different
-    /// matters (a lease, an NDA): they share the kind's own folder, but one
-    /// filed in a folder for its topic (Housing) doesn't pull the rest along.
+    /// A CV goes wherever the first CV went; a contract filed in a folder for
+    /// its topic (Housing) doesn't pull the others along.
     public func gathers(in folder: String) -> Bool {
         guard keepsTogether else { return false }
-        guard self == .contract, let name = folderName else { return true }
+        guard topicMatters, let name = folderName else { return true }
         return folder.compare(name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
     }
 
