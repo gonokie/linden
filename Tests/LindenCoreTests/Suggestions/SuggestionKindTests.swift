@@ -58,6 +58,24 @@ struct SuggestionKindTests {
         #expect(byName["nda.txt"]?.folderName == "Contracts")
     }
 
+    @Test("A contract that fits an existing folder goes there, even after another contract went to Contracts")
+    func existingFolderBeatsEarlierContract() async throws {
+        let renovation = fixture.root.appendingPathComponent("Home Renovation", isDirectory: true)
+        try FileManager.default.createDirectory(at: renovation, withIntermediateDirectories: false)
+        try fixture.write("Kitchen quote.txt", in: renovation)
+        try write("car insurance renewal.txt", secondsAgo: 10)
+        try write("electrician estimate.txt", secondsAgo: 20)
+        let suggester = ScriptedSuggester({ file, _ in
+            FolderProposal(folder: file.name.hasPrefix("electrician") ? "Home Renovation" : "Insurance", confidence: .medium, reason: "")
+        }, confirm: { file, folder in file.name.hasPrefix("electrician") && folder.name == "Home Renovation" },
+           kind: { _ in .contract })
+
+        let byName = try await suggest(suggester)
+        #expect(byName["car insurance renewal.txt"]?.folderName == "Contracts")
+        #expect(byName["electrician estimate.txt"]?.folderName == "Home Renovation")
+        #expect(byName["electrician estimate.txt"]?.confidence == .high)
+    }
+
     @Test("Job descriptions for different roles share a Job Descriptions folder")
     func jobDescriptionsTogether() async throws {
         try FileManager.default.createDirectory(at: fixture.root.appendingPathComponent("sql"), withIntermediateDirectories: false)
