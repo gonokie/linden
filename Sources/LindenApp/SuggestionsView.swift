@@ -10,6 +10,7 @@ struct SuggestionsView: View {
     let model: LindenModel
     @State private var folderID: WatchedFolder.ID?
     @State private var quickLook: URL?
+    @State private var ruleDraft: RuleDraft?
 
     var body: some View {
         Group {
@@ -72,6 +73,7 @@ struct SuggestionsView: View {
                         ForEach(suggestions) { suggestion in
                             SuggestionRow(suggestion: suggestion, isBusy: model.isInProgress(suggestion.id),
                                           onQuickLook: { quickLook = model.locate(suggestion.source) },
+                                          onMakeRule: { ruleDraft = model.ruleDraft(from: suggestion, alongside: suggestions) },
                                           onApprove: { Task { await model.approve([suggestion.id], in: folderID) } },
                                           onDismiss: { model.dismiss(suggestion.id, in: folderID) })
                                 .fileActions(for: suggestion.source, model: model, quickLook: $quickLook)
@@ -102,6 +104,14 @@ struct SuggestionsView: View {
         }
         .formStyle(.grouped)
         .quickLookPreview($quickLook)
+        .sheet(item: $ruleDraft) { draft in
+            RuleEditorView(draft: draft,
+                           onSave: { rule in
+                               if let folderID { model.saveRule(rule, in: folderID) }
+                               ruleDraft = nil
+                           },
+                           onCancel: { ruleDraft = nil })
+        }
     }
 }
 
@@ -110,6 +120,7 @@ struct SuggestionRow: View {
     /// Approving is under way: don't offer to approve or dismiss it again.
     let isBusy: Bool
     let onQuickLook: () -> Void
+    let onMakeRule: () -> Void
     let onApprove: () -> Void
     let onDismiss: () -> Void
 
@@ -132,6 +143,10 @@ struct SuggestionRow: View {
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
                 .help("Look at this file before deciding")
+            Button("Turn into Rule…", systemImage: "wand.and.stars", action: onMakeRule)
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+                .help("Make a rule that always files files like this one here; you can review it first")
             Button("Dismiss", action: onDismiss).disabled(isBusy)
             Button("Approve", action: onApprove).buttonStyle(.borderedProminent).disabled(isBusy)
         }
