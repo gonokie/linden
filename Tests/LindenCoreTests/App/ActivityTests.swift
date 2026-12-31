@@ -108,4 +108,12 @@ struct ActivityTests {
         #expect(ActivityFilter(text: "a.pdf", status: .undone).apply(to: entries).isEmpty)
         #expect(ActivityFilter.Status.allCases.map(\.displayName) == ["All", "In Place", "Undone"])
     }
+
+    @Test("An empty list says why: nothing matches the search, or nothing has that status")
+    func emptyMessage() {
+        #expect(ActivityFilter(text: "pdf", status: .active).emptyMessage == nil, "the standard search message")
+        #expect(ActivityFilter(text: "  ", status: .active).emptyMessage == "No changes are still in place.")
+        #expect(ActivityFilter(status: .undone).emptyMessage == "Nothing has been undone.")
+        #expect(ActivityFilter(status: .all).emptyMessage == "No activity yet.")
+    }
 }

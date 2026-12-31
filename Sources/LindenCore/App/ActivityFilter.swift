@@ -28,6 +28,17 @@ public struct ActivityFilter: Sendable, Equatable {
         self.status = status
     }
 
+    /// What to say when nothing passes the filter. Nil when search text is
+    /// what hides everything, so the standard "no results" message fits.
+    public var emptyMessage: String? {
+        guard text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        switch status {
+        case .all: return "No activity yet."
+        case .active: return "No changes are still in place."
+        case .undone: return "Nothing has been undone."
+        }
+    }
+
     public func apply(to entries: [HistoryEntry]) -> [HistoryEntry] {
         entries.filter(matches)
     }

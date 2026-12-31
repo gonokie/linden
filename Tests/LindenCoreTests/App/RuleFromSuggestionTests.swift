@@ -20,15 +20,19 @@ struct RuleFromSuggestionTests {
                  created: Date(), modified: Date(), isBusy: false, downloadSite: site)
     }
 
-    @Test("A single file gives a rule moving files with its extension into the suggested folder")
+    @Test("A single file's extension alone would catch every file of that type, so a name condition is left to fill in")
     func singleFile() throws {
-        let draft = RuleDraft(suggestion: suggestion("acme-march.pdf"))
+        var draft = RuleDraft(suggestion: suggestion("acme-march.pdf"))
         #expect(draft.name == "Move to Invoices")
         #expect(draft.actionKind == .moveToSubfolder)
         #expect(draft.template == "Invoices")
+        #expect(draft.conditions.map(\.field) == [.extensionIs, .nameContains])
+        #expect(draft.problems == ["Condition 2 needs some text."])
+
+        draft.conditions[1].text = "acme"
         let rule = try draft.makeRule()
         #expect(rule.match == .all)
-        #expect(rule.conditions == [.extensionIs(anyOf: ["pdf"])])
+        #expect(rule.conditions == [.extensionIs(anyOf: ["pdf"]), .nameContains(text: "acme")])
         #expect(rule.action == .moveToSubfolder(template: "Invoices"))
     }
 
@@ -50,13 +54,13 @@ struct RuleFromSuggestionTests {
         #expect(!rule.matches(file("holiday.jpg"), now: Date()))
     }
 
-    @Test("A prefix too short to mean anything is left out")
-    func shortPrefix() throws {
+    @Test("A prefix too short to mean anything is left out, and a name condition is left to fill in instead")
+    func shortPrefix() {
         let all = [suggestion("ab1.pdf"), suggestion("ab2.pdf"), suggestion("zzz.pdf", to: "Other")]
-        #expect(try RuleDraft(suggestion: all[0], alongside: all).makeRule().conditions == [.extensionIs(anyOf: ["pdf"])])
+        #expect(RuleDraft(suggestion: all[0], alongside: all).problems == ["Condition 2 needs some text."])
         let unrelated = [suggestion("cat.pdf"), suggestion("dog.pdf")]
-        #expect(try RuleDraft(suggestion: unrelated[0], alongside: unrelated).makeRule().conditions
-                == [.extensionIs(anyOf: ["pdf"])])
+        #expect(RuleDraft(suggestion: unrelated[0], alongside: unrelated).conditions.map(\.field)
+                == [.extensionIs, .nameContains])
     }
 
     @Test("A file with nothing to go on gets an empty condition to fill in, so it can't match everything")

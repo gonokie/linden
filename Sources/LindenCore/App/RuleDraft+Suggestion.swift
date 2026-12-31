@@ -13,8 +13,10 @@ extension RuleDraft {
     /// folder, for the user to review before saving: AI suggests, rules
     /// decide. Conditions come from the site the file was downloaded from,
     /// the extensions of the files suggested for the same folder, and the
-    /// start of the name those files share. With none of those, one empty
-    /// condition is left to fill in, so the rule can't match everything.
+    /// start of the name those files share. Without a site or a shared name
+    /// start, an empty "Name contains" condition is left to fill in: an
+    /// extension alone would catch every file of that type, and nothing at
+    /// all would catch everything.
     public init(suggestion: Suggestion, alongside others: [Suggestion] = [], site: String? = nil) {
         self.init()
         name = "Move to \(suggestion.folderName)"
@@ -28,10 +30,12 @@ extension RuleDraft {
             starters.append(ConditionDraft(field: .nameStartsWith, text: prefix))
         }
         let extensions = Set(names.map { ($0 as NSString).pathExtension.lowercased() }.filter { !$0.isEmpty })
+        let narrows = !starters.isEmpty
         if !extensions.isEmpty {
             starters.append(ConditionDraft(field: .extensionIs, text: extensions.sorted().joined(separator: ", ")))
         }
-        if !starters.isEmpty { conditions = starters }
+        if !narrows { starters.append(ConditionDraft(field: .nameContains)) }
+        conditions = starters
     }
 
     /// The start every name shares, ignoring case, cut back to end on a
