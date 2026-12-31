@@ -81,7 +81,7 @@ enum EvalFixture {
         Item(name: "1_License to Reside - Alex - Signed.pdf",
              text: "LICENCE TO RESIDE. This agreement is made between the Landlord and the Licensee, Alex Morgan, "
                  + "for the room at 12 Elm Street. The licence fee is 650 per month, payable in advance. Signed by both parties.",
-             expected: .newFolder, group: "housing"),
+             expected: .newFolder, group: "contract"),   // a lease and an NDA: both in Contracts (#53)
         Item(name: "3_SQL_ERD_Exercise_1.pdf", text: "SQL exercise: draw the entity relationship diagram for a library database.",
              expected: .existing("sql"), group: "sql"),
         Item(name: "4_SQL_Commands_Exercise_3.pdf", text: "SQL commands exercise 3: INSERT, UPDATE and DELETE rows.",
@@ -111,7 +111,7 @@ enum EvalFixture {
         Item(name: "ALEX MORGAN LEE XDB2VJ 09JUN 0900 DUB.pdf",
              text: "Boarding pass. Passenger LEE/ALEX MORGAN. Flight from Dublin to London, 9 June, 09:00. Booking reference XDB2VJ.",
              expected: .newFolder, group: "travel", capability: .documentUnderstanding),
-        Item(name: "Alex Lee - TRL NDA.docx", text: nil, expected: .newFolder, group: "nda"),
+        Item(name: "Alex Lee - TRL NDA.docx", text: nil, expected: .newFolder, group: "contract"),
         Item(name: "0000314873.pdf",
              text: "Job description: Business Analyst. Gather requirements, write user stories, work with stakeholders.",
              expected: .newFolder, group: "job", capability: .documentUnderstanding),

@@ -34,6 +34,16 @@ public enum DocumentKind: String, CaseIterable, Sendable {
     /// security). For course material or articles the topic decides instead.
     public var keepsTogether: Bool { folderName != nil }
 
+    /// Whether later files of this kind follow an earlier one into `folder`.
+    /// A CV goes wherever the first CV went. Contracts are about different
+    /// matters (a lease, an NDA): they share the kind's own folder, but one
+    /// filed in a folder for its topic (Housing) doesn't pull the rest along.
+    public func gathers(in folder: String) -> Bool {
+        guard keepsTogether else { return false }
+        guard self == .contract, let name = folderName else { return true }
+        return folder.compare(name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+    }
+
     /// The folder a kind that keeps together gets when no existing folder
     /// fits: named for the kind, not for the first file's topic. Photos and
     /// screenshots too: with no text, their "topic" is a guess from what's
@@ -48,6 +58,7 @@ public enum DocumentKind: String, CaseIterable, Sendable {
         case .taxDocument: "Tax Documents"
         case .ticket: "Tickets"
         case .certificate: "Certificates"
+        case .contract: "Contracts"
         case .photo: "Photos"
         case .screenshot: "Screenshots"
         default: nil

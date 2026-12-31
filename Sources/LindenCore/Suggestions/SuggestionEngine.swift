@@ -261,7 +261,7 @@ public struct SuggestionEngine: Sendable {
         let remembered = ((try? index?.newFolders(in: root, modelID: modelID)) ?? [])
             .filter { new in !onDisk.contains { $0.name == new.name } }
         let kindFolders = ((try? index?.kindFolders(in: root, modelID: modelID)) ?? [:])
-            .filter { $0.key.keepsTogether }
+            .filter { $0.key.gathers(in: $0.value) }
         return RunFolders(profiles: onDisk + remembered, proposedNew: Set(remembered.map(\.name)), kindFolders: kindFolders)
     }
 
