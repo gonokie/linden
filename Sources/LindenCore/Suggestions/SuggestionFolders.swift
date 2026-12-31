@@ -213,7 +213,7 @@ extension SuggestionEngine {
         }
 
         mutating func remember(_ decision: Decision, files names: [String]) {
-            if let kind = decision.kind, kind.keepsTogether, kindFolders[kind] == nil {
+            if let kind = decision.kind, kind.gathers(in: decision.folderName), kindFolders[kind] == nil {
                 kindFolders[kind] = decision.folderName
             }
             guard decision.isNew else { return }
