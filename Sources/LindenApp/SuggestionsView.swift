@@ -114,12 +114,14 @@ struct SuggestionsView: View {
         .formStyle(.grouped)
         .quickLookPreview($quickLook)
         .sheet(item: $ruleDraft) { draft in
-            RuleEditorView(draft: draft,
-                           onSave: { rule in
-                               if let folderID { model.saveRule(rule, in: folderID) }
-                               ruleDraft = nil
-                           },
-                           onCancel: { ruleDraft = nil })
+            if let folderID {
+                RuleEditorView(draft: draft, model: model, folderID: folderID,
+                               onSave: { rule in
+                                   model.saveRule(rule, in: folderID)
+                                   ruleDraft = nil
+                               },
+                               onCancel: { ruleDraft = nil })
+            }
         }
     }
 }

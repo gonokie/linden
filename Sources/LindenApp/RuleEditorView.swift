@@ -7,9 +7,13 @@ import SwiftUI
 
 struct RuleEditorView: View {
     @State var draft: RuleDraft
+    let model: LindenModel
+    let folderID: WatchedFolder.ID
     let onSave: (Rule) -> Void
     let onCancel: () -> Void
     @State private var choosingFolder = false
+    /// The folder's files, read once when the editor opens.
+    @State private var files: [FileInfo] = []
 
     var body: some View {
         VStack(spacing: 0) {
@@ -32,6 +36,9 @@ struct RuleEditorView: View {
                     Button("Add Condition", systemImage: "plus") { draft.conditions.append(ConditionDraft()) }
                         .buttonStyle(.borderless)
                 }
+
+                MatchPreviewSection(preview: draft.preview(of: files, after: model.rules(before: draft.id, in: folderID)),
+                                    folder: model.folders.first { $0.id == folderID }?.url.lastPathComponent ?? "this folder")
 
                 Section("Then") {
                     Picker("Action", selection: $draft.actionKind) {
@@ -63,6 +70,7 @@ struct RuleEditorView: View {
             .padding()
         }
         .frame(minWidth: 600, minHeight: 560)
+        .task { files = model.filesForPreview(in: folderID) }
         .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
             if case .success(let url) = result { draft.folderPath = (url.path as NSString).abbreviatingWithTildeInPath }
         }
@@ -92,6 +100,32 @@ struct RuleEditorView: View {
              + "{ext} for its extension, {kind} for its kind (e.g. PDFs).")
             .font(.caption)
             .foregroundStyle(.secondary)
+    }
+}
+
+/// How many files the rule would pick up right now, with their names.
+struct MatchPreviewSection: View {
+    let preview: RuleMatchPreview?
+    let folder: String
+    private let shown = 20
+
+    var body: some View {
+        Section("Preview") {
+            if let preview {
+                if preview.matching.isEmpty {
+                    Text(preview.summary(folder: folder)).foregroundStyle(.secondary)
+                } else {
+                    DisclosureGroup(preview.summary(folder: folder)) {
+                        ForEach(preview.matching.prefix(shown), id: \.self) { Text($0).font(.callout) }
+                        if preview.matching.count > shown {
+                            Text("and \(preview.matching.count - shown) more").foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            } else {
+                Text("Fill in every condition to see which files match.").foregroundStyle(.secondary)
+            }
+        }
     }
 }
 
