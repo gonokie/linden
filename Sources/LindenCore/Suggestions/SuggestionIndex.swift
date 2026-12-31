@@ -43,8 +43,7 @@ public final class SuggestionIndex: @unchecked Sendable {
     private let database: SQLiteDatabase
 
     public init(url: URL) throws {
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
-                                                attributes: [.posixPermissions: 0o700])
+        try PrivateFiles.prepareFolder(url.deletingLastPathComponent())
         database = try SQLiteDatabase(path: url.path)
         try migrate()
     }

@@ -74,8 +74,7 @@ public final class HistoryStore {
     /// Opens (creating if needed) the store at `url`. The containing folder
     /// is created readable by the owner only.
     public init(url: URL) throws {
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
-                                                attributes: [.posixPermissions: 0o700])
+        try PrivateFiles.prepareFolder(url.deletingLastPathComponent())
         database = try SQLiteDatabase(path: url.path)
         try database.execute(Self.secureDelete)
         try migrate()
