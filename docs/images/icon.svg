@@ -1,0 +1,240 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="Linden app icon: a translucent emerald glass folder with stacked white sheets and a frosted linden leaf on a pearlescent macOS tile">
+  <defs>
+    <!-- Authentic macOS continuous squircle silhouette (824x824 centered at 512,512) -->
+    <path id="tileShape" d="M 356 100 L 668 100 C 786 100 845 100 884 140 C 924 179 924 238 924 356 L 924 668 C 924 786 924 845 884 884 C 845 924 786 924 668 924 L 356 924 C 238 924 179 924 140 884 C 100 845 100 786 100 668 L 100 356 C 100 238 100 179 140 140 C 179 100 238 100 356 100 Z"/>
+    <clipPath id="tileClip">
+      <use href="#tileShape"/>
+    </clipPath>
+
+    <!-- Back emerald glass folder plate with smooth S-curved macOS tab -->
+    <path id="backFolderShape" d="M 258 256 L 398 256 C 418 256 428 266 440 280 C 452 294 462 300 482 300 L 762 300 C 786 300 802 316 802 340 L 802 710 C 802 734 786 752 762 752 L 258 752 C 234 752 218 734 218 710 L 218 296 C 218 272 234 256 258 256 Z"/>
+    <clipPath id="backFolderClip">
+      <use href="#backFolderShape"/>
+    </clipPath>
+
+    <!-- Front emerald glass folder flap with subtle 3D perspective flare -->
+    <path id="frontFlapShape" d="M 224 384 L 800 384 C 820 384 834 400 832 420 L 806 716 C 804 738 786 754 764 754 L 260 754 C 238 754 220 738 218 716 L 192 420 C 190 400 204 384 224 384 Z"/>
+    <clipPath id="frontFlapClip">
+      <use href="#frontFlapShape"/>
+    </clipPath>
+
+    <!-- Inner recessed panel of the molded emerald glass front flap -->
+    <path id="frontFlapInner" d="M 244 406 L 780 406 C 794 406 804 418 802 432 L 782 698 C 780 714 768 726 752 726 L 272 726 C 256 726 244 714 242 698 L 222 432 C 220 418 230 406 244 406 Z"/>
+
+    <!-- Heart-shaped linden (Tilia) leaf silhouette with subtle acuminate tip flick -->
+    <path id="leafBlade" d="M 612 452 C 588 474 532 466 480 484 C 414 508 394 584 440 626 C 454 639 468 643 476 641 C 474 652 479 668 492 681 C 532 718 594 704 614 646 C 632 592 608 508 612 452 Z"/>
+    <clipPath id="leafClip">
+      <use href="#leafBlade"/>
+    </clipPath>
+
+    <!-- Filters -->
+    <filter id="tileShadow" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="14" stdDeviation="20" flood-color="#0A1A14" flood-opacity="0.24"/>
+      <feDropShadow dx="0" dy="3" stdDeviation="5" flood-color="#0A1A14" flood-opacity="0.12"/>
+    </filter>
+
+    <filter id="folderShadow" x="-20%" y="-15%" width="140%" height="145%">
+      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#0A331C" flood-opacity="0.28"/>
+    </filter>
+
+    <filter id="causticBlur" x="-30%" y="-40%" width="160%" height="200%">
+      <feGaussianBlur stdDeviation="22"/>
+    </filter>
+
+    <filter id="sheetShadow" x="-10%" y="-20%" width="120%" height="160%">
+      <feDropShadow dx="0" dy="-2" stdDeviation="3.5" flood-color="#103E23" flood-opacity="0.16"/>
+    </filter>
+
+    <filter id="leafShadow" x="-25%" y="-25%" width="150%" height="160%">
+      <feDropShadow dx="3" dy="10" stdDeviation="10" flood-color="#0A4021" flood-opacity="0.34"/>
+    </filter>
+
+    <filter id="softBlur" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="8"/>
+    </filter>
+
+    <filter id="bevelBlur" x="-10%" y="-10%" width="120%" height="120%">
+      <feGaussianBlur stdDeviation="4"/>
+    </filter>
+
+    <!-- Porcelain Tile Gradients -->
+    <linearGradient id="tileRimGrad" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#DCE3E7"/>
+      <stop offset="45%" stop-color="#C9D3D9"/>
+      <stop offset="100%" stop-color="#A8B5BC"/>
+    </linearGradient>
+
+    <linearGradient id="porcelainBodyGrad" x1="0.18" y1="0" x2="0.82" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="32%" stop-color="#F2F6F8"/>
+      <stop offset="72%" stop-color="#E1E8EC"/>
+      <stop offset="100%" stop-color="#CDD7DD"/>
+    </linearGradient>
+
+    <radialGradient id="porcelainDome" cx="0.28" cy="0.16" r="0.68">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+      <stop offset="48%" stop-color="#FFFFFF" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="#C4D0D7" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Back Folder Gradients (refined botanical emerald) -->
+    <linearGradient id="backFolderGrad" x1="0.18" y1="0" x2="0.82" y2="1">
+      <stop offset="0%" stop-color="#87C89C"/>
+      <stop offset="45%" stop-color="#5BA876"/>
+      <stop offset="100%" stop-color="#358052"/>
+    </linearGradient>
+
+    <!-- Paper Sheet Gradients -->
+    <linearGradient id="sheetBackGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#EDF2F4"/>
+      <stop offset="100%" stop-color="#DCE4E8"/>
+    </linearGradient>
+
+    <linearGradient id="sheetFrontGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E9EFF2"/>
+    </linearGradient>
+
+    <!-- Front Botanical Emerald Glass Flap Gradients -->
+    <linearGradient id="frontFlapGrad" x1="0.22" y1="0" x2="0.82" y2="1">
+      <stop offset="0%" stop-color="#9BD4AD" stop-opacity="0.96"/>
+      <stop offset="22%" stop-color="#74BA8B" stop-opacity="0.95"/>
+      <stop offset="68%" stop-color="#54A06E" stop-opacity="0.97"/>
+      <stop offset="100%" stop-color="#3A8957" stop-opacity="0.98"/>
+    </linearGradient>
+
+    <linearGradient id="glassDiagonalSheen" x1="0.25" y1="0" x2="0.68" y2="0.78">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.24"/>
+      <stop offset="52%" stop-color="#FFFFFF" stop-opacity="0.06"/>
+      <stop offset="53%" stop-color="#FFFFFF" stop-opacity="0.0"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.0"/>
+    </linearGradient>
+
+    <radialGradient id="glassCenterLuminance" cx="0.52" cy="0.56" r="0.50">
+      <stop offset="0%" stop-color="#BCECC9" stop-opacity="0.28"/>
+      <stop offset="60%" stop-color="#6BB584" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#226F41" stop-opacity="0.0"/>
+    </radialGradient>
+
+    <linearGradient id="glassWallShade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2D7E4D" stop-opacity="0.38"/>
+      <stop offset="55%" stop-color="#1E6A3D" stop-opacity="0.56"/>
+      <stop offset="100%" stop-color="#155A31" stop-opacity="0.74"/>
+    </linearGradient>
+
+    <linearGradient id="glassInnerRim" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#E4FAEB" stop-opacity="0.92"/>
+      <stop offset="48%" stop-color="#9BE0B2" stop-opacity="0.46"/>
+      <stop offset="100%" stop-color="#80DC9E" stop-opacity="0.72"/>
+    </linearGradient>
+
+    <!-- Frosted Satin Glass Linden Leaf Gradients -->
+    <linearGradient id="leafUpperGrad" x1="0.14" y1="0.08" x2="0.88" y2="0.92">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.94"/>
+      <stop offset="46%" stop-color="#E5F4EA" stop-opacity="0.76"/>
+      <stop offset="100%" stop-color="#B9DFC6" stop-opacity="0.56"/>
+    </linearGradient>
+
+    <linearGradient id="leafLowerFacet" x1="0.25" y1="0.15" x2="0.85" y2="0.95">
+      <stop offset="0%" stop-color="#23683F" stop-opacity="0.24"/>
+      <stop offset="58%" stop-color="#1D5C37" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+    </linearGradient>
+
+    <radialGradient id="leafSatinDome" cx="0.34" cy="0.34" r="0.52">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.55"/>
+      <stop offset="65%" stop-color="#FFFFFF" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.0"/>
+    </radialGradient>
+
+    <linearGradient id="leafRimGrad" x1="0.1" y1="0.05" x2="0.9" y2="0.95">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+      <stop offset="55%" stop-color="#DDF4E5" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.82"/>
+    </linearGradient>
+
+    <linearGradient id="stemGrad" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%" stop-color="#E9F7EE" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#BEDEC9" stop-opacity="0.74"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 1. Pearlescent Porcelain macOS Squircle Tile -->
+  <g filter="url(#tileShadow)">
+    <use href="#tileShape" fill="url(#tileRimGrad)"/>
+    <g clip-path="url(#tileClip)">
+      <!-- Inner sculpted porcelain face -->
+      <use href="#tileShape" fill="url(#porcelainBodyGrad)" transform="translate(512,512) scale(0.976) translate(-512,-512)"/>
+      <use href="#tileShape" fill="url(#porcelainDome)" transform="translate(512,512) scale(0.976) translate(-512,-512)"/>
+      <!-- Plush soft ceramic bevel highlight -->
+      <use href="#tileShape" fill="none" stroke="#FFFFFF" stroke-width="10" stroke-opacity="0.75" filter="url(#bevelBlur)" transform="translate(512,512) scale(0.972) translate(-512,-512)"/>
+      <!-- Crisp outer porcelain rim hairline -->
+      <use href="#tileShape" fill="none" stroke="#8F9EA7" stroke-width="3" stroke-opacity="0.45"/>
+
+      <!-- 2. Translucent Emerald Caustic Underglow on the Porcelain Tile -->
+      <ellipse cx="520" cy="762" rx="285" ry="34" fill="#32C86E" fill-opacity="0.34" filter="url(#causticBlur)"/>
+      <ellipse cx="660" cy="756" rx="135" ry="26" fill="#46E585" fill-opacity="0.32" filter="url(#causticBlur)"/>
+
+      <!-- 3. Back Emerald Glass Folder Plate -->
+      <g filter="url(#folderShadow)">
+        <use href="#backFolderShape" fill="url(#backFolderGrad)"/>
+        <g clip-path="url(#backFolderClip)">
+          <use href="#backFolderShape" fill="none" stroke="#C8F2D6" stroke-width="8" stroke-opacity="0.65"/>
+          <use href="#backFolderShape" fill="none" stroke="#1E6A3D" stroke-width="4" stroke-opacity="0.58"/>
+        </g>
+      </g>
+
+      <!-- 4. Stacked Crisp White Document Sheets -->
+      <g filter="url(#sheetShadow)">
+        <!-- Back sheet -->
+        <rect x="266" y="322" width="488" height="120" rx="20" ry="20" fill="url(#sheetBackGrad)"/>
+        <rect x="267" y="323" width="486" height="118" rx="19" ry="19" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.88"/>
+        <!-- Front sheet -->
+        <rect x="244" y="346" width="532" height="118" rx="20" ry="20" fill="url(#sheetFrontGrad)"/>
+        <rect x="245" y="347" width="530" height="116" rx="19" ry="19" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-opacity="0.96"/>
+      </g>
+
+      <!-- 5. Front Translucent Botanical-Emerald Glass Flap -->
+      <g>
+        <!-- Soft shadow cast onto sheets behind the lip -->
+        <use href="#frontFlapShape" fill="#1E6A3D" fill-opacity="0.18" transform="translate(0,-3)" filter="url(#softBlur)"/>
+        <!-- Emerald glass body -->
+        <use href="#frontFlapShape" fill="url(#frontFlapGrad)"/>
+        <g clip-path="url(#frontFlapClip)">
+          <!-- Subtle diagonal studio glass reflection -->
+          <rect x="180" y="370" width="664" height="400" fill="url(#glassDiagonalSheen)"/>
+          <!-- Soft luminous interior scatter -->
+          <rect x="190" y="380" width="644" height="380" fill="url(#glassCenterLuminance)"/>
+          <!-- Molded thick glass wall bevel -->
+          <use href="#frontFlapShape" fill="none" stroke="url(#glassWallShade)" stroke-width="28" filter="url(#bevelBlur)"/>
+          <use href="#frontFlapInner" fill="none" stroke="#B7ECC9" stroke-width="3" stroke-opacity="0.34"/>
+          <use href="#frontFlapShape" fill="none" stroke="url(#glassInnerRim)" stroke-width="7"/>
+          <!-- Crisp top glass lip specular gleam -->
+          <line x1="224" y1="387" x2="800" y2="387" stroke="#E9FCEB" stroke-width="4" stroke-linecap="round" stroke-opacity="0.86"/>
+        </g>
+        <!-- Crisp outer emerald glass edge -->
+        <use href="#frontFlapShape" fill="none" stroke="#1E6B3E" stroke-width="2.5" stroke-opacity="0.65"/>
+      </g>
+
+      <!-- 6. Embossed Frosted-White Heart-Shaped Linden Leaf -->
+      <g filter="url(#leafShadow)">
+        <!-- Graceful curved frosted glass stem -->
+        <path d="M 476 639 Q 446 666 410 688" fill="none" stroke="url(#stemGrad)" stroke-width="11" stroke-linecap="round"/>
+        <path d="M 476 639 Q 446 666 410 688" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-opacity="0.72" transform="translate(-1,-2)"/>
+
+        <!-- Leaf blade -->
+        <use href="#leafBlade" fill="url(#leafUpperGrad)"/>
+        <g clip-path="url(#leafClip)">
+          <!-- Satin dome sheen across the upper-left lobe -->
+          <use href="#leafBlade" fill="url(#leafSatinDome)"/>
+          <!-- Lower-right softly folded facet along the diagonal midrib -->
+          <path d="M 618 446 L 466 650 L 642 732 L 664 456 Z" fill="url(#leafLowerFacet)"/>
+          <!-- Soft luminous ridge along the midrib -->
+          <path d="M 474 640 Q 540 556 608 456" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" stroke-opacity="0.52"/>
+          <!-- Crisp frosted glass rim -->
+          <use href="#leafBlade" fill="none" stroke="url(#leafRimGrad)" stroke-width="5"/>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

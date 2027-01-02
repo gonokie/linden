@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/icon.png" width="160" height="160" alt="Linden app icon: a translucent emerald glass folder with stacked white sheets and a frosted linden leaf on a pearlescent macOS tile">
+  <img src="docs/images/icon.svg" width="160" height="160" alt="Linden app icon: a translucent emerald glass folder with stacked white sheets and a frosted linden leaf on a pearlescent macOS tile">
 </p>
 
 # Linden
