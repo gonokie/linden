@@ -59,9 +59,9 @@ only. CI's *Release build* check runs the same script on every pull request.
 
 ## Icon and screenshots
 
-- `scripts/make-icon.sh` redraws the icon from
-  `packaging/icon/make-icon.swift` and writes `packaging/icon/Linden.icns`
-  (put in the app by `scripts/package.sh`) and `docs/images/icon.png`.
+- `scripts/make-icon.sh` builds `packaging/icon/Linden.icns` (put in the app by
+  `scripts/package.sh`) and `docs/images/icon.png` from
+  `packaging/icon/Linden-1024.png`.
 - `scripts/screenshots.sh` makes the README screenshots in `docs/images`
   from a made-up demo folder in `/Users/Shared/Linden Demo`, which it
   deletes afterwards, so no real file names appear. It needs Screen

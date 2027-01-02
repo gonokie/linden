@@ -2,17 +2,18 @@
 # Linden — open-source file organizer for macOS
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Regenerates the app icon from packaging/icon/make-icon.swift:
-# packaging/icon/Linden.icns (used by scripts/package.sh), the 1024-pixel
-# master, and docs/images/icon.png for the README. Run it after changing
-# the drawing, and commit the results.
+# Regenerates the app icon outputs from packaging/icon/Linden-1024.png:
+# packaging/icon/Linden.icns (used by scripts/package.sh) and
+# docs/images/icon.png for the README. Run it after updating the 1024-pixel
+# master, and commit the results.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+master="packaging/icon/Linden-1024.png"
+[[ -f "$master" ]] || { echo "make-icon.sh: missing $master" >&2; exit 1; }
+
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-master="packaging/icon/Linden-1024.png"
-swift packaging/icon/make-icon.swift "$master"
 
 set="$work/Linden.iconset"
 mkdir -p "$set"
